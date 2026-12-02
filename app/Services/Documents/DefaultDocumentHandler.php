@@ -7,6 +7,7 @@ use App\Models\Journal\JournalAttachedOrgs;
 use App\Models\Messages\OnlyOfficeDoc;
 use App\Services\OnlyOfficeService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class DefaultDocumentHandler implements DocumentHandlerInterface
@@ -39,6 +40,53 @@ class DefaultDocumentHandler implements DocumentHandlerInterface
         }
 
         if (!empty($documentKey)) {
+
+            /* ═══════════ ЗАЩИТА ОТ ПОВТОРНОЙ ОТПРАВКИ ФОРМЫ ═══════════
+             | document_key выдаётся ОДИН раз — когда открывается редактор,
+             | и дальше едет в форме скрытым полем. Если пользователь
+             | вернулся назад и отправил форму второй раз, создаётся новый
+             | документ, но ключ приходит прежний. На only_office_docs.doc_key
+             | висит уникальный индекс, и вставка падала с
+             | UniqueConstraintViolationException прямо в лицо пользователю.
+             |
+             | Выдаём новый ключ и копируем под него docx. Просто переиспользовать
+             | чужой ключ нельзя: два документа делили бы один файл, и правка
+             | одного молча меняла бы второй.
+             |
+             | Путь источника берём из найденной записи, а не из $ood_path:
+             | редактор мог быть открыт вчера, и файл лежит под вчерашней датой.
+             */
+            $keyOwner = OnlyOfficeDoc::where('doc_key', $documentKey)->first();
+
+            if ($keyOwner) {
+                $newKey = $this->generateDocumentKey();
+                $source = $keyOwner->doc_path . $documentKey . '.docx';
+                $target = $ood_path . $newKey . '.docx';
+
+                try {
+                    if (Storage::disk('ftp')->exists($source)) {
+                        Storage::disk('ftp')->put($target, Storage::disk('ftp')->get($source));
+                    } else {
+                        // Исходника нет — документ создастся из пустого шаблона.
+                        // Это лучше, чем падение: пользователь увидит документ
+                        // и сможет вложить файл заново.
+                        Log::warning('[document] исходный docx не найден при повторной отправке', [
+                            'doc_id' => $document->id,
+                            'source' => $source,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    Log::error('[document] не удалось скопировать docx под новый ключ', [
+                        'doc_id' => $document->id,
+                        'source' => $source,
+                        'target' => $target,
+                        'error'  => $e->getMessage(),
+                    ]);
+                }
+
+                $documentKey = $newKey;
+            }
+
             $onlyOfficeDoc = new OnlyOfficeDoc();
             $onlyOfficeDoc->doc_type = "DOC";
             $onlyOfficeDoc->doc_id = $document->id;

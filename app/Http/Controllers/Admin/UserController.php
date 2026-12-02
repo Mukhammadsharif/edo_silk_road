@@ -185,54 +185,76 @@ class UserController extends Controller
             return redirect()->back()->with('error', __('field.user_limit_reached'));
         }
 
-        $user = User::findOrFail($requestOrg->user_id);
+        $user  = User::findOrFail($requestOrg->user_id);
+        $orgId = $this->organizationId();
 
-        // Меняем активную организацию пользователя на ту, в которую его принимают.
-        // ВАЖНО: старые UserWorkHistory НЕ деактивируем — пользователь остаётся
-        // членом всех ранее одобренных организаций и может переключаться между ними
-        // через дропдаун в сайдбаре. users.org_unit_id хранит ТЕКУЩУЮ выбранную.
-        $user->org_unit_id = $requestOrg->org_unit_id;
-        $user->save();
+        /* Организация-заглушка. При первом входе через ЭЦП
+           SignDocImzoController::createUserWorkHistory кладёт туда
+           каждого нового пользователя: org_id = 1, dep_id = 2, post_id = 3. */
+        $demoOrgId = 1;
 
-        $nextYear = Carbon::now()->addYear()->format('Y-m-d');
+        $attributes = [
+            'org_id'    => $orgId,
+            'dep_id'    => $request->dep_id,
+            'post_id'   => $request->post_id ?? 3,
+            'from_date' => Carbon::now()->format('Y-m-d'),
+            'to_date'   => Carbon::now()->addYear()->format('Y-m-d'),
+            'status'    => 1,
+        ];
 
-        // Если у пользователя уже была work_history в этой же организации (например,
-        // он раньше работал, был отключён и снова подаёт заявку) — реактивируем её,
-        // иначе создаём новую.
-        $existing = UserWorkHistory::where('user_id', $user->id)
-            ->where('org_id', $this->organizationId())
-            ->first();
+        DB::transaction(function () use ($user, $orgId, $demoOrgId, $attributes, $requestOrg) {
 
-        if ($existing) {
-            $existing->update([
-                'dep_id'    => $request->dep_id,
-                'post_id'   => $request->post_id ?? 3,
-                'from_date' => Carbon::now()->format('Y-m-d'),
-                'to_date'   => $nextYear,
-                'status'    => 1,
-            ]);
-        } else {
-            UserWorkHistory::create([
-                'user_id'   => $user->id,
-                'org_id'    => $this->organizationId(),
-                'dep_id'    => $request->dep_id,
-                'post_id'   => $request->post_id ?? 3,
-                'from_date' => Carbon::now()->format('Y-m-d'),
-                'to_date'   => $nextYear,
-                'status'    => 1,
-            ]);
-        }
+            // Меняем активную организацию пользователя на ту, в которую его принимают.
+            // Старые членства в ДРУГИХ настоящих организациях не трогаем —
+            // пользователь переключается между ними через дропдаун в сайдбаре.
+            $user->org_unit_id = $orgId;
+            $user->save();
 
-        $demo = UserWorkHistory::where('user_id', $user->id)
-            ->where('org_id', 1)
-            ->first();
+            /* ═══════════ КАКУЮ ЗАПИСЬ ИСПОЛЬЗОВАТЬ ═══════════
+             | Раньше здесь всегда создавалась НОВАЯ запись, а заглушка
+             | DEMO лишь закрывалась (status = 2). У каждого принятого
+             | оставалось две строки, и первая показывала отдел и должность
+             | DEMO, которых в организации нет, — отсюда «-» в карточке.
+             |
+             | Теперь по порядку:
+             |  1. в этой организации запись уже была (работал, отключили,
+             |     снова подал заявку) — реактивируем её;
+             |  2. иначе есть заглушка DEMO — ПЕРЕНОСИМ её в организацию:
+             |     она для этого и создавалась, второй строки не будет;
+             |  3. иначе пользователь уже состоит в другой настоящей
+             |     организации — создаём новую запись, как и раньше.
+             */
+            $existing = UserWorkHistory::where('user_id', $user->id)
+                ->where('org_id', $orgId)
+                ->orderByDesc('id')
+                ->first();
 
-        if ($demo) {
-            $demo->update(['status'    => 2]);
-        }
+            $demo = $orgId === $demoOrgId
+                ? null
+                : UserWorkHistory::where('user_id', $user->id)
+                    ->where('org_id', $demoOrgId)
+                    ->orderByDesc('id')
+                    ->first();
 
-        $requestOrg->status = 2;
-        $requestOrg->save();
+            if ($existing) {
+                $existing->update($attributes);
+
+                // Заглушка больше не нужна, но запись могла оказаться
+                // в шагах документов, поэтому закрываем, а не удаляем.
+                if ($demo && (int) $demo->status === 1) {
+                    $demo->update(['status' => 2]);
+                }
+            } elseif ($demo) {
+                // id записи сохраняется: если пользователь успел что-то
+                // сделать в DEMO, шаги документов не осиротеют.
+                $demo->update($attributes);
+            } else {
+                UserWorkHistory::create($attributes + ['user_id' => $user->id]);
+            }
+
+            $requestOrg->status = 2;
+            $requestOrg->save();
+        });
 
         return redirect()->route('users.index')->with('success', __('field.user_accepted_and_assigned'));
     }

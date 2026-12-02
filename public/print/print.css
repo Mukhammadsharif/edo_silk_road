@@ -36,8 +36,94 @@ table {
     margin-left: 0 !important;
 }
 @media print {
-    .printPage {
-        padding-top: 3em;
+    /* ═══════════ СЕТКА СТРАНИЦЫ ═══════════
+     | Карточка документа лежит внутри .document-view-layout — сетки
+     | из трёх колонок: левая панель, документ, правая панель.
+     | При печати через Ctrl+P боковые панели скрываются, но их
+     | ДОРОЖКИ В GRID остаются и продолжают занимать место: документу
+     | доставалось около 152 мм из 187 доступных, и запас уходил вправо.
+     |
+     | Распускаем все обёртки в обычный блочный поток, чтобы ширину
+     | задавал лист, а не колонка интерфейса. Заодно снимаем рамки,
+     | тени и фоны — на бумаге они только мешают.
+     |
+     | Кнопка «Печать» в приложении идёт через printJS, который
+     | вынимает #printPage в чистый iframe, и там этой проблемы нет.
+     | Правило нужно для обычной печати браузером.
+     */
+    .document-view-layout,
+    .document-content-section,
+    .document-card-modern,
+    .document-container-modern,
+    .sent-doc-modern,
+    .work-doc-page,
+    .work-doc-subpage {
+        display: block !important;
+        width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: none !important;
+    }
+
+    /* Интерфейс вокруг документа на бумаге не нужен */
+    .view-sidebar,
+    .page-header-modern,
+    .sidebar-card-modern,
+    .header-title {
+        display: none !important;
+    }
+
+    /* ═══════════ ОТСТУПЫ БЛОКА ДОКУМЕНТА ═══════════
+     | Было .printPage { padding-top: 3em } — около 12,7 мм, и они
+     | ложились СВЕРХ поля страницы из @page. Вместе выходило ~23 мм.
+     |
+     | max-width в стилях интерфейса стоит 210 мм — ширина листа
+     | целиком, без учёта полей. Снимаем: поля задаёт @page в
+     | resources/views/print/print.blade.php, в одном месте.
+     |
+     | Перечислены все три написания: в «Входящих» блок помечен
+     | class="printPage", в новых вьюшках — class="print-page-modern",
+     | и везде стоит id="printPage".
+     */
+    .printPage,
+    .print-page-modern,
+    #printPage {
+        width: auto !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* ═══════════ ШИРИНА ТЕЛА ДОКУМЕНТА ═══════════
+     | HTML приезжает из конвертации docx и может тащить за собой
+     | разметку страницы Word. Таблицы намеренно НЕ трогаем: у них
+     | ширина колонок осмысленная, обнуление развалило бы бланки.
+     */
+    #printPage .doc-text,
+    #printPage .doc-text > div,
+    #printPage .doc-text > section,
+    #printPage .doc-text > article {
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
+    #printPage .doc-text p,
+    #printPage .doc-text .MsoNormal {
+        margin-right: 0 !important;
+    }
+
+    #printPage .doc-text table {
+        max-width: 100% !important;
+        margin-right: 0 !important;
     }
 
     iframe {
