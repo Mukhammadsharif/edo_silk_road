@@ -151,7 +151,7 @@
                     <div class="d-inline-block align-middle">
                     <div class="d-inline-block">
                     <h6 class="mb-0">`+personal.l_name+' '+personal.f_name+' '+personal.m_name+`</h6>
-                    <p class="mb-0">`+user_post.name_uz+`</p>
+                    <p class="mb-0">`+(user.post_name ?? user_post?.name_uz ?? '')+`</p>
                     </div><br><br>
                     <small class="float-left removeItem">
                     <select class="form-control" name="user_role[]">`;

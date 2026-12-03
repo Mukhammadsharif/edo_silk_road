@@ -1624,7 +1624,20 @@ class ExecutionController extends Controller
                     $query1->where('status', 1);
                 })->get();
 
-            $resUserRoles = ResolutionExecutionRoles::where('status', 1)->orderBy('id')->get();
+            $locale = session()->get('locale');
+            $users->each(function ($user) use ($locale) {
+                $post = $user->userPost;
+                $user->post_name = $post
+                    ? (match ($locale) {
+                        'ru' => $post->name_ru,
+                        'en', 'kr' => $post->name_en,
+                        default => null,
+                    } ?: $post->name_uz)
+                    : '';
+            });
+
+            $resUserRoles = ResolutionExecutionRoles::where('status', 1)->orderBy('id')->get()
+                ->each(fn ($role) => $role->title = $role->lang($role->lang_id));
 
             return response()->json([
                 'success' => 200,
