@@ -148,6 +148,10 @@
      | Явное присваивание в window снимает зависимость от способа вставки.
      */
     window.setFormAction = function (type) {
+        // Кнопки «file» — type=submit: гасим нативную отправку, пока идёт проверка.
+        const ev = window.event;
+        if (ev && ev.preventDefault) ev.preventDefault();
+
         const form = document.getElementById('createForm');
         if (form) {
             if (type === 'file') {
@@ -155,7 +159,11 @@
             } else if (type === 'web') {
                 form.action = "{{ route('document-only-office.create') }}";
             }
-            form.submit();
+            // В OnlyOffice / на сохранение — только после проверки обязательных полей.
+            const check = window.validateDocForm
+                ? window.validateDocForm(form, "{{ route('office.doc.validate') }}")
+                : Promise.resolve(true);
+            check.then(function (ok) { if (ok) form.submit(); });
         }
     };
 </script>

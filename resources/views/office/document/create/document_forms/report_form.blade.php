@@ -47,16 +47,7 @@
             {!! $errors->first('doc_name', '<p class="error-text">:message</p>') !!}
         </div>
 
-        <div class="form-group-modern">
-            <label>
-                <i data-lucide="hash"></i>
-                {{ __('document.doc_number') }}
-            </label>
-            <input type="text" name="doc_number"
-                   class="form-control-modern"
-                   value="{{ old('doc_number') }}"
-                   placeholder="{{ __('field.number') }}">
-        </div>
+        @include('office.document.partials.doc-number-field')
     </div>
 
     <!-- Document Text Editor -->

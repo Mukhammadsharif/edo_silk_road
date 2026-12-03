@@ -36,6 +36,7 @@
         <div class="form-card">
             <form id="createForm" method="POST" action="{{ route('office.doc.store') }}" enctype="multipart/form-data">
                 @csrf
+                @include('office.document.partials.doc-form-validate')
 
                 <div class="form-grid">
                     <!-- Left Column -->

@@ -4,7 +4,11 @@ namespace App\Http\Controllers\Office;
 
 use App\Http\Controllers\Controller;
 use App\Models\Messages\OnlyOfficeDoc;
+use App\Models\Document\DocumentJournals;
+use App\Models\Document\Documents;
+use App\Services\Documents\DocumentFormValidator;
 use App\Services\OnlyOfficeService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -19,8 +23,19 @@ class OnlyOfficeController extends Controller
     /**
      * Создать новый документ
      */
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
+        // Не открываем редактор, пока не заполнены обязательные поля формы:
+        // иначе после OnlyOffice ошибка вернёт на страницу редактора и текст пропадёт.
+        // GET (повторное открытие/перезагрузка) не трогаем.
+        if ($request->isMethod('post')) {
+            $errors = app(DocumentFormValidator::class)
+                ->createErrors($request, (int) $this->organizationId(), (int) $this->authActiveUser()?->dep_id ?: null);
+            if ($errors) {
+                return back()->withInput()->withErrors($errors);
+            }
+        }
+
         $savedFilePaths = [];
 
         if ($request->hasFile('doc_files')) {
@@ -67,8 +82,18 @@ class OnlyOfficeController extends Controller
     /**
      * Редактировать существующий документ
      */
-    public function edit(Request $request, int $jId, string $docHash): View
+    public function edit(Request $request, int $jId, string $docHash): View|RedirectResponse
     {
+        if ($request->isMethod('post')) {
+            $journal = DocumentJournals::findOrFail($jId);
+            $document = Documents::where('id', $journal->doc_id)->where('doc_hash', $docHash)->firstOrFail();
+            $errors = app(DocumentFormValidator::class)
+                ->updateErrors($request, $journal, $document, (int) $this->organizationId());
+            if ($errors) {
+                return back()->withInput()->withErrors($errors);
+            }
+        }
+
         $savedFilePaths = [];
 
         if ($request->hasFile('doc_files')) {

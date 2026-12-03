@@ -35,6 +35,7 @@
         <div class="form-card">
             <form id="createForm" method="POST" action="{{ route('office.doc.store') }}" enctype="multipart/form-data">
                 @csrf
+                @include('office.document.partials.doc-form-validate')
 
                 <div class="form-grid">
                     <div class="form-section">
@@ -160,16 +161,7 @@
                                 {!! $errors->first('doc_name', '<p class="error-text">:message</p>') !!}
                             </div>
 
-                            <div class="form-group-modern">
-                                <label>
-                                    <i data-lucide="hash"></i>
-                                    {{ __('document.doc_number') }}
-                                </label>
-                                <input type="text" name="doc_number"
-                                       class="form-control-modern"
-                                       value="{{ old('doc_number') }}"
-                                       placeholder="{{ __('field.number') }}">
-                            </div>
+                            @include('office.document.partials.doc-number-field')
                         </div>
 
                         <!-- File Upload Section -->
@@ -440,6 +432,9 @@
          | нестандартном способе выполнения скрипта обычное объявление
          | до window не доходит — «setFormAction is not defined». */
         window.setFormAction = function (type) {
+            const ev = window.event;
+            if (ev && ev.preventDefault) ev.preventDefault();
+
             const form = document.getElementById('createForm');
             if (form) {
                 if (type === 'file') {
@@ -447,7 +442,9 @@
                 } else if (type === 'web') {
                     form.action = "{{ route('document-only-office.create') }}";
                 }
-                form.submit();
+                // В OnlyOffice / на сохранение — только после проверки обязательных полей.
+                window.validateDocForm(form, "{{ route('office.doc.validate') }}")
+                    .then(function (ok) { if (ok) form.submit(); });
             }
         };
 

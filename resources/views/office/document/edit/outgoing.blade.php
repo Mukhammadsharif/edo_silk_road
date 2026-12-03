@@ -43,6 +43,7 @@
         <div class="form-card">
             <form id="createForm" method="POST" action="{{ route('office.doc.update', ['j_id' => $journal->id, 'hash' => $document->doc_hash]) }}" enctype="multipart/form-data">
                 @csrf
+                @include('office.document.partials.doc-form-validate')
 
                 <div class="form-grid">
                     <!-- Left Column - Organization & Execution -->
@@ -239,6 +240,8 @@
                                     </div>
                                 </div>
                             @endif
+
+                            @include('office.document.partials.doc-number-edit-field')
 
                             <!-- Existing Files Display -->
                             @if(count($documentFiles))
@@ -454,7 +457,7 @@
                         <span style="font-size: 12px; color: #64748b;">${(file.size / 1024).toFixed(2)} KB</span>
                         <button type="button" class="remove-main-file"
                                 style="border: none; background: transparent; cursor: pointer; color: #e0679a;"
-                                title="{{ __('action.delete') }}">
+                                title="${@json(__('action.delete'))}">
                             <i data-lucide="x" style="width: 18px; height: 18px;"></i>
                         </button>
                     </div>
@@ -511,6 +514,9 @@
          | загрузчиком) обычное объявление до window не доходит —
          | получаем «setFormAction is not defined». */
         window.setFormAction = function (type) {
+            const ev = window.event;
+            if (ev && ev.preventDefault) ev.preventDefault();
+
             const j_id = document.getElementById('journal_id').value;
             const hash = document.getElementById('doc_hash').value;
             const form = document.getElementById('createForm');
@@ -525,7 +531,10 @@
                 form.action = url;
             }
 
-            form.submit();
+            // В OnlyOffice / на сохранение — только после проверки обязательных полей.
+            let checkUrl = "{{ route('office.doc.validate-update', ['j_id' => ':j_id', 'hash' => ':hash']) }}";
+            checkUrl = checkUrl.replace(':j_id', j_id).replace(':hash', hash);
+            window.validateDocForm(form, checkUrl).then(function (ok) { if (ok) form.submit(); });
         };
     </script>
 

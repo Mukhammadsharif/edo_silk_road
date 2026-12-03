@@ -190,14 +190,7 @@
                                     {!! $errors->first('doc_name', '<p class="error-text">:message</p>') !!}
                                 </div>
 
-                                <div class="form-group-modern">
-                                    <label>
-                                        <i data-lucide="hash"></i>
-                                        {{ __('document.doc_number') }}
-                                        <span class="required">*</span>
-                                    </label>
-                                    <input type="text" name="doc_number" class="form-control-modern" value="{{ $document->doc_number??'' }}" required>
-                                </div>
+                                @include('office.document.partials.doc-number-edit-field')
                             </div>
 
                             <!-- Existing Files Display -->

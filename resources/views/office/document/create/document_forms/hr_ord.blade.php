@@ -31,6 +31,8 @@
         </div>
     </div>
 
+    @include('office.document.partials.doc-number-field')
+
     <!-- Info Message -->
     <div class="info-message">
         <i data-lucide="info"></i>

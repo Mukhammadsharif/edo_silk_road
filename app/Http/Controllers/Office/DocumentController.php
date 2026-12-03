@@ -28,6 +28,8 @@ use App\Models\Journal\JournalExecutionStepRoles;
 use App\Models\Journal\JournalExecutionSteps;
 use App\Models\Journal\JournalTypes;
 use App\Models\Messages\OnlyOfficeDoc;
+use App\Services\Documents\DocNumberService;
+use App\Services\Documents\DocumentFormValidator;
 use App\Services\Documents\DocumentFactory;
 use App\Services\OnlyOfficeService;
 use Carbon\Carbon;
@@ -286,6 +288,14 @@ class DocumentController extends Controller
             return $this->storeFreeSign($request);
         }
 
+        // Обязательные поля — те же правила, что и в предварительной проверке
+        // перед переходом в OnlyOffice (validateCreate).
+        $formErrors = app(DocumentFormValidator::class)
+            ->createErrors($request, (int) $this->organizationId(), (int) $this->authActiveUser()?->dep_id ?: null);
+        if ($formErrors) {
+            return back()->withInput()->withErrors($formErrors);
+        }
+
         /* ═══ Фиксированный маршрут (v61) ═══
          | У типа есть цели шагов: участники в форме СКРЫТЫ (см.
          | getExecutionUsers) — resolution_user не требуем, шаги создаём
@@ -315,12 +325,17 @@ class DocumentController extends Controller
             ]);
         }
 
+        // Номер документа обязателен: автонумерация по типу либо ручной ввод.
+        if (!$this->docNumberAvailable($request)) {
+            return back()->withInput()->withErrors(['doc_number' => $this->docNumberRequiredMessage()]);
+        }
+
         $journal_type = JournalTypes::find($request->journal_type);
 
         $journal_type2 = JournalTypes::find($request->journal_type2);
         // 1️⃣ Asosiy hujjat yaratish
         $document = Documents::create([
-            'doc_number' => $request->doc_number,
+            'doc_number' => $this->assignDocNumber($request),
             // Устойчивый парсинг: поле может прийти как dd.mm.yyyy (datepicker)
             // либо Y-m-d (нативный input[type=date] / старое значение формы).
             'doc_date' => $this->parseDocDate($request->doc_date),
@@ -451,6 +466,10 @@ class DocumentController extends Controller
                 : 'Среди приложенных файлов нет PDF — именно он размечается в редакторе подписей';
         }
 
+        if (!$this->docNumberAvailable($request)) {
+            $missing['doc_number'] = $this->docNumberRequiredMessage();
+        }
+
         if ($missing) {
             return back()->withInput()->withErrors($missing);
         }
@@ -460,7 +479,7 @@ class DocumentController extends Controller
         $journal_type2 = JournalTypes::find($request->journal_type2);
         // 1️⃣ Asosiy hujjat yaratish
         $document = Documents::create([
-            'doc_number' => $request->doc_number,
+            'doc_number' => $this->assignDocNumber($request),
             // Устойчивый парсинг даты (dd.mm.yyyy | Y-m-d) — см. parseDocDate().
             'doc_date' => $this->parseDocDate($request->doc_date),
             'doc_name' => $request->doc_name ?? $journal_type->title,
@@ -896,9 +915,12 @@ class DocumentController extends Controller
             ->where('doc_id', $document->id)
             ->first();
 
+        // Автонумерация по типу: номер в форме только для чтения.
+        $autoNumber = (bool) $this->docNumberTemplateFor((int) $journal->j_type, (int) $journal->created_dep);
+
         return view('office.document.edit.'.$type, compact('journals', 'departments', 'confidences', 'type', 'authUser',
             'journal', 'document', 'documentFiles', 'fromDate', 'toDate', 'organizations', 'departmentJournals',
-            'labourApps', 'onlyOfficeDoc'));
+            'labourApps', 'onlyOfficeDoc', 'autoNumber'));
     }
 
     public function edit($document_key, $j_id, $hash)
@@ -942,15 +964,39 @@ class DocumentController extends Controller
         $signer_role = DocumentExecutionRoles::where('doc_code', 'SIGN')->where('status', 1)->first();
         $agreement_role = DocumentExecutionRoles::where('doc_code', 'AGREE')->where('status', 1)->first();
 
-        $journal = DocumentJournals::find($j_id);
+        $journal = DocumentJournals::findOrFail($j_id);
+        $document = Documents::where('id', $journal->doc_id)->where('doc_hash', $hash)->firstOrFail();
+
+        $formErrors = app(DocumentFormValidator::class)
+            ->updateErrors($request, $journal, $document, (int) $this->organizationId());
+        if ($formErrors) {
+            return back()->withInput()->withErrors($formErrors);
+        }
+
+        // Номер документа обязателен. При автонумерации номер не меняется —
+        // он уже выдан счётчиком; вручную его можно править только у типов
+        // без настройки нумерации.
+        $doc_number = trim((string) $doc_number);
+        $numberTemplate = $this->docNumberTemplateFor((int) $journal->j_type, (int) $journal->created_dep);
+        if ($numberTemplate) {
+            // Старый документ без номера получает номер из счётчика.
+            $doc_number = $document->doc_number
+                ?: app(DocNumberService::class)->generate($numberTemplate, (int) $journal->created_dep ?: null);
+        }
+        if ($doc_number === '') {
+            $doc_number = trim((string) $document->doc_number);
+        }
+        if ($doc_number === '') {
+            return back()->withInput()->withErrors(['doc_number' => $this->docNumberRequiredMessage()]);
+        }
+
         $journal->update([
             'confid_type' => $confidence,
             'status' => 1
         ]);
 
-        $document = Documents::where('id', $journal->doc_id)->where('doc_hash', $hash)->first();
         $document->update([
-            'doc_number' => $doc_number??$document->doc_number,
+            'doc_number' => $doc_number,
             'doc_date' => $doc_date ? Carbon::createFromFormat('d.m.Y', $doc_date)->format('Y-m-d') : $document->doc_date,
             'doc_name' => $doc_name??$document->doc_name,
             'doc_text' => $doc_text,
@@ -1147,6 +1193,86 @@ class DocumentController extends Controller
         if ($model) $lastNumber = $model->j_number + 1;
 
         return response()->json(array('success' => true, 'j_id' => $j_id,'lastNumber' => $lastNumber));
+    }
+
+    /**
+     * AJAX: номер документа для выбранного типа.
+     * auto=true — настроена автонумерация, preview — номер, который получит документ.
+     */
+    public function getDocNumber($j_id): JsonResponse
+    {
+        $template = $this->docNumberTemplateFor((int) $j_id, (int) $this->authActiveUser()?->dep_id);
+
+        return response()->json([
+            'success' => true,
+            'auto'    => (bool) $template,
+            'preview' => $template ? app(DocNumberService::class)->preview($template, $this->authActiveUser()?->dep_id) : null,
+        ]);
+    }
+
+    /**
+     * AJAX: проверка формы создания ДО перехода в OnlyOffice / сохранения.
+     * Файлы не присылаются — только их имена (doc_files_names[]).
+     */
+    public function validateCreate(Request $request): JsonResponse
+    {
+        $errors = app(DocumentFormValidator::class)
+            ->createErrors($request, (int) $this->organizationId(), (int) $this->authActiveUser()?->dep_id ?: null);
+
+        return response()->json(['ok' => !$errors, 'errors' => (object) $errors]);
+    }
+
+    /** AJAX: проверка формы редактирования ДО перехода в OnlyOffice / сохранения. */
+    public function validateUpdate(Request $request, $j_id, $hash): JsonResponse
+    {
+        $journal = DocumentJournals::findOrFail($j_id);
+        $document = Documents::where('id', $journal->doc_id)->where('doc_hash', $hash)->firstOrFail();
+
+        $errors = app(DocumentFormValidator::class)
+            ->updateErrors($request, $journal, $document, (int) $this->organizationId());
+
+        return response()->json(['ok' => !$errors, 'errors' => (object) $errors]);
+    }
+
+    private function docNumberTemplateFor(?int $journalTypeId, ?int $depId = null)
+    {
+        return app(DocNumberService::class)->findTemplate((int) $this->organizationId(), $journalTypeId, $depId ?: null);
+    }
+
+    /** Тип документа из формы: подтип приоритетнее родителя. */
+    private function requestJournalTypeId(Request $request): int
+    {
+        return (int) ($request->journal_type2 ?: $request->journal_type);
+    }
+
+    /** Будет ли у документа номер: есть автонумерация или номер введён вручную. */
+    private function docNumberAvailable(Request $request): bool
+    {
+        return $this->docNumberTemplateFor($this->requestJournalTypeId($request), (int) $this->authActiveUser()?->dep_id)
+            || trim((string) $request->doc_number) !== '';
+    }
+
+    /** Номер для нового документа: из счётчика (если настроен) либо введённый вручную. */
+    private function assignDocNumber(Request $request): ?string
+    {
+        $depId = (int) $this->authActiveUser()?->dep_id;
+        $template = $this->docNumberTemplateFor($this->requestJournalTypeId($request), $depId);
+
+        if ($template) {
+            return app(DocNumberService::class)->generate($template, $depId ?: null);
+        }
+
+        $manual = trim((string) $request->doc_number);
+        return $manual !== '' ? $manual : null;
+    }
+
+    private function docNumberRequiredMessage(): string
+    {
+        return match (session()->get('locale', app()->getLocale())) {
+            'ru' => 'Укажите номер документа',
+            'en' => 'Document number is required',
+            default => 'Hujjat raqamini kiriting',
+        };
     }
 
     public function getExecutionUsers($j_id)

@@ -30,6 +30,8 @@
         </div>
     </div>
 
+    @include('office.document.partials.doc-number-field')
+
     @if(isset($hasFromDate) && $hasToDate)
         <div class="info-message">
             <i data-lucide="info"></i>

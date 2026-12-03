@@ -294,9 +294,20 @@ class DocumentCreationService
                 }
             }
 
+            // Автонумерация по типу документа (если настроена в «Нумерация документов»)
+            $numberService  = app(\App\Services\Documents\DocNumberService::class);
+            $numberDepId    = (int) $this->authActiveUser()?->dep_id ?: null;
+            $numberTemplate = $numberService->findTemplate(
+                (int) $this->organizationId(),
+                (int) ($journalType2?->id ?? $journalType->id),
+                $numberDepId
+            );
+
             // 1) Создаём Documents
             $document = Documents::create([
-                'doc_number' => $request->doc_number,
+                'doc_number' => $numberTemplate
+                    ? $numberService->generate($numberTemplate, $numberDepId)
+                    : $request->doc_number,
                 'doc_date'   => $docDate,
                 'doc_name'   => $request->doc_name ?? $journalType->title,
                 'doc_hash'   => $this->uniqueHash(8),

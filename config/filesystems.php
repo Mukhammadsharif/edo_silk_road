@@ -77,7 +77,7 @@ return [
             'username' => env('FTP_USERNAME'),
             'password' => env('FTP_PASSWORD'),
             'root'     => env('FTP_ROOT', '/'),
-            'port'     => 21,
+            'port'     => (int) env('FTP_PORT', 21),
             'passive'  => true,
             'ssl'      => false,
             'timeout'  => 30,

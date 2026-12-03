@@ -321,6 +321,9 @@ Route::group(['middleware' => ['auth']], function() {
         Route::get('get-journals/{j_type_id}', [DocumentController::class, 'getJournals']);
         Route::get('get-emp-app-template/{j_id}', [DocumentController::class, 'getEmpAppTemplate'])->name('get-emp-app-template');
         Route::get('get-journal-number/{j_id}', [DocumentController::class, 'getJournalNumber']);
+        Route::get('get-doc-number/{j_id}', [DocumentController::class, 'getDocNumber']);
+        Route::post('document/validate', [DocumentController::class, 'validateCreate'])->name('office.doc.validate');
+        Route::post('document/validate/{j_id}/{hash}', [DocumentController::class, 'validateUpdate'])->name('office.doc.validate-update');
         Route::get('get-execution-users/{j_id}', [DocumentController::class, 'getExecutionUsers']);
         Route::get('get-execution-selected-users/{j_id}/{id}', [DocumentController::class, 'getExecutionSelectedUsers']);
         Route::get('get-doc-organizations/{j_id}', [DocumentController::class, 'getDocOrganizations']);
@@ -691,3 +694,6 @@ Route::middleware(['auth'])->group(function() {
 
 // ── Группы согласующих (Super_Admin / IT_Admin) ──
 require __DIR__.'/approval_groups.php';
+
+// ── Нумерация документов: префиксы/суффиксы (Super_Admin / IT_Admin) ──
+require __DIR__.'/doc_numbering.php';
