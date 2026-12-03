@@ -694,6 +694,9 @@ class DepartmentController extends Controller
 
     public function uniqueCode(): string
     {
-        return fake()->regexify('[A-Z]{2}').fake()->regexify('[0-9]{8}');
+        // Без Faker: он в require-dev и на проде (composer --no-dev) отсутствует.
+        $letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        return $letters[random_int(0, 25)].$letters[random_int(0, 25)]
+            .str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
     }
 }

@@ -179,7 +179,10 @@ class Controller extends BaseController
 
     public function uniqueDocCode(): string
     {
-        return fake()->regexify('[A-Z]{2}').fake()->regexify('[0-9]{8}');
+        // Без Faker: он в require-dev и на проде (composer --no-dev) отсутствует.
+        $letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        return $letters[random_int(0, 25)].$letters[random_int(0, 25)]
+            .str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
     }
 
     public function createLog($doc_id, $act_id, $log_type, $doc_name): true
