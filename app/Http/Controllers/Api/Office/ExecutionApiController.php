@@ -665,12 +665,9 @@ class ExecutionApiController extends Controller
             }
 
             if ($status === '12') {
-                $search->whereHas('doc', fn ($q) =>
-                $q->where('doc_term', '<', $today)->whereNotIn('status', [2, 9, 10, 11])
-                );
+                $search->overdue($today);
             } elseif ($status === '14') {
-                $search->whereHas('directorResolution', fn ($q) => $q->where('res_term', '<', $today))
-                    ->whereNotIn('status', [2, 10, 11]);
+                $search->resolutionOverdue($today);
             } elseif ($status !== 'all') {
                 $search->whereIn('status', $statusArray);
             }
@@ -869,12 +866,9 @@ class ExecutionApiController extends Controller
                 ->where('status', '!=', 1);
 
             if ($status === '12') {
-                $search->whereHas('doc', fn ($q) =>
-                $q->where('doc_term', '<', $today)->whereNotIn('status', [2, 9, 10, 11])
-                );
+                $search->overdue($today);
             } elseif ($status === '14') {
-                $search->whereHas('directorResolution', fn ($q) => $q->where('res_term', '<', $today))
-                    ->whereNotIn('status', [2, 10, 11]);
+                $search->resolutionOverdue($today);
             } elseif ($status) {
                 $search->where('status', $status);
             }

@@ -8,7 +8,7 @@
             @php $date = \Carbon\Carbon::parse($doc_term)->startOfDay();
             $now = \Carbon\Carbon::now()->startOfDay();
             $diff = round($now->diffInDays($date)); @endphp
-            @if($doc_term <= date('Y-m-d', strtotime(now())))
+            @if($doc_term < date('Y-m-d', strtotime(now())))
                 <span class="term-badge term-overdue">
                     <i data-lucide="alert-circle"></i>
                     {{ __('field.overdue') }} {{ $diff }} {{ __('field.day') }}

@@ -100,4 +100,40 @@ class DocumentJournals extends Model
     {
         return $this->hasMany(DocumentFiles::class, 'j_id', 'id');
     }
+
+    /*
+     | ПРОСРОЧЕННЫЕ ДОКУМЕНТЫ — фильтры статусов 12 и 14 во всех списках.
+     | Раньше одна и та же выборка была скопирована в 8 контроллеров, а
+     | «Просрочено» (12) не находило документы в статусе «Процесс» (9) с
+     | просроченным сроком резолюции, хотя в списке у них горит «просрочено».
+     | Правила совпадают с бейджами в templates/execution-time и
+     | templates/res-term-in-doc-contr.
+     */
+
+    /** Срок документа (doc_term) истёк, документ ещё не в работе и не завершён. */
+    public function scopeDocTermOverdue($query, string $today)
+    {
+        return $query->where(function ($q) use ($today) {
+            $q->whereNotIn('document_journals.status', [2, 9, 10, 11])
+                ->whereHas('doc', fn ($d) => $d->where('doc_term', '<', $today));
+        });
+    }
+
+    /** Срок исполнения резолюции (res_term) истёк, исполнение не завершено. (Статус 14.) */
+    public function scopeResolutionOverdue($query, string $today)
+    {
+        return $query->where(function ($q) use ($today) {
+            $q->whereNotIn('document_journals.status', [2, 10, 11])
+                ->whereHas('directorResolution', fn ($r) => $r->where('res_term', '<', $today));
+        });
+    }
+
+    /** Любая просрочка — срок документа или срок резолюции. (Статус 12.) */
+    public function scopeOverdue($query, string $today)
+    {
+        return $query->where(function ($q) use ($today) {
+            $q->where(fn ($a) => $a->docTermOverdue($today))
+                ->orWhere(fn ($b) => $b->resolutionOverdue($today));
+        });
+    }
 }

@@ -22,9 +22,7 @@
                                 </div>
                             @endif
 
-                            <div class="sent-doc-date-number">
-                                {{ date('d.m.Y', strtotime($document->doc_date)) }}
-                            </div>
+                            @include('templates.doc-number-date')
 
                             <div class="doc-text">
                                 @if($html_doc)

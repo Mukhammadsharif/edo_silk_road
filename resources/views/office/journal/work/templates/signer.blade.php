@@ -3,7 +3,7 @@
         <table class="signature-table">
             <tr>
                 <td class="position-cell">
-                    <span class="position-label">{{ __('field.position') ?? 'Должность' }}:</span>
+                    <span class="position-label">{{ ['uz' => 'Lavozim', 'kr' => 'Лавозим', 'ru' => 'Должность', 'en' => 'Position'][$document->doc_lang ?? ''] ?? 'Lavozim' }}:</span>
                     <span class="position-value">{{ $signer->toSign->userPost->docLang($signer->toSign->userPost->id, $document->doc_lang)??'' }}</span>
                 </td>
                 <td class="qr-cell">

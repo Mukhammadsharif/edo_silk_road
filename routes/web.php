@@ -347,6 +347,8 @@ Route::group(['middleware' => ['auth']], function() {
         Route::get('view-inbox-doc/{id}/{hash}', [JournalController::class, 'viewInbox'])->name('office.view-inbox-doc');
         Route::get('view-sent-doc/{id}/{hash}', [JournalController::class, 'viewSent'])->name('office.view-sent-doc');
         Route::get('view-work-doc/{id}/{hash}', [JournalController::class, 'viewWork'])->name('office.view-work-doc');
+        // Лист согласования (кнопка в view-right). Маршрут потерялся при откате 2401ce1d.
+        Route::get('agreement-sheet/{id}/{hash}', [JournalController::class, 'agreementSheet'])->name('office.agreement-sheet');
         Route::get('view-free-sign/{id}/{hash}', [JournalController::class, 'viewFreeSign'])->name('office.work.free-sign');
         Route::post('free-sign/{document}/save', [DocumentController::class, 'saveFromEditor'])
             ->name('free-sign.save');

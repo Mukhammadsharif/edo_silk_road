@@ -30,6 +30,17 @@
  |  • если содержимое перелезает на последний лист совсем немного,
  |    оно ужимается в пределах 12 % и лист уходит.
  |
+ | Доработка (служебная записка, X.F.XALILOV): QR-коды подписей уезжали
+ | на второй лист, хотя текст короткий.
+ |
+ |  • снимается не экран, а копия фиксированной ширины (captureWidth) —
+ |    результат не зависит от окна, правый край не обрезается;
+ |  • в копии убираются пустые абзацы в конце текста из Word
+ |    (ими в шаблоне «отодвигают» подпись вниз);
+ |  • сброшен min-height листа 297 мм — он давал пустой хвост;
+ |  • блоки подписей в формальном виде: без рамок, теней и бейджей,
+ |    все QR в одной колонке.
+ |
  | Все пороги вынесены в PDF_OPTIONS ниже — правятся без правки логики.
  --}}
 
@@ -109,6 +120,127 @@
     #printPage.pdf-compact .status-badge-print {
         padding: 0 4px !important;
     }
+
+    /* ═══════════ ФОРМАЛЬНЫЙ ВИД БЛОКОВ ПОДПИСЕЙ В PDF ═══════════
+     | На экране QR в «карточках» с рамкой, тенью и цветными бейджами.
+     | На бумаге это выглядит как скриншот интерфейса — в PDF убираем:
+     | без рамок и теней, подписи мелким серым шрифтом, имя с тонкой
+     | чертой, как строка подписи в деловом документе.
+     */
+    /* На экране лист имеет min-height 297 мм — в PDF это пустой хвост,
+       из-за которого картинка ужималась сильнее нужного. Поля листа
+       задаёт jsPDF, поэтому собственные отступы и тень тоже не нужны. */
+    #printPage.pdf-compact {
+        min-height: 0 !important;
+        height: auto !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    #printPage.pdf-compact .qr-wrapper {
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+    }
+
+    #printPage.pdf-compact .header-verifier-modern,
+    #printPage.pdf-compact .signature-section-modern,
+    #printPage.pdf-compact .agreement-section-modern,
+    #printPage.pdf-compact .executor-section-modern {
+        margin: 8px 0 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    #printPage.pdf-compact .header-table td,
+    #printPage.pdf-compact .executor-table td {
+        padding: 0 4px !important;
+        vertical-align: middle !important;
+    }
+
+    #printPage.pdf-compact .signature-table td {
+        vertical-align: middle !important;
+    }
+
+    /* Все QR — в одной колонке по центру, как подписи в столбик:
+       должность 35 % | QR 30 % | ФИО 35 %. */
+    #printPage.pdf-compact .position-cell,
+    #printPage.pdf-compact .name-cell,
+    #printPage.pdf-compact .executor-info-cell,
+    #printPage.pdf-compact .executor-table .empty-cell {
+        width: 35% !important;
+    }
+
+    #printPage.pdf-compact .signature-table .qr-cell,
+    #printPage.pdf-compact .executor-table .qr-cell {
+        width: 30% !important;
+        text-align: center !important;
+    }
+
+    /* Подпись «Должность:» в бумажном документе не нужна — сама должность видна. */
+    #printPage.pdf-compact .position-label {
+        display: none !important;
+    }
+
+    #printPage.pdf-compact .position-value,
+    #printPage.pdf-compact .position-text {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        color: #000 !important;
+    }
+
+    #printPage.pdf-compact .name-value,
+    #printPage.pdf-compact .name-text,
+    #printPage.pdf-compact .executor-name {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        color: #000 !important;
+        border-bottom: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #printPage.pdf-compact .status-badge-print {
+        background: none !important;
+        border: none !important;
+        color: #555 !important;
+        font-size: 10px !important;
+        font-weight: 400 !important;
+        margin: 0 !important;
+    }
+
+    #printPage.pdf-compact .section-title-print {
+        font-size: 12px !important;
+        letter-spacing: 0 !important;
+        color: #000 !important;
+    }
+
+    #printPage.pdf-compact .executor-role,
+    #printPage.pdf-compact .executor-phone,
+    #printPage.pdf-compact .sign-date {
+        font-size: 11px !important;
+        color: #333 !important;
+        margin: 0 !important;
+    }
+
+    #printPage.pdf-compact .sent-doc-date-number,
+    #printPage.pdf-compact .doc-reg-number {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        color: #000 !important;
+        margin: 0 0 6px !important;
+        padding: 0 !important;
+        background: none !important;
+    }
+
+    #printPage.pdf-compact .doc-text {
+        margin-bottom: 4px !important;
+    }
 </style>
 
 <script>
@@ -133,12 +265,24 @@
         minPageFill: 0.45,
 
         /* Если содержимое перелезает на лишний лист чуть-чуть —
-           ужать всё целиком и убрать лист. 0.12 = не более 12 %.
+           ужать всё целиком и убрать лист. 0.15 = не более 15 %.
            0 — никогда не ужимать. */
-        maxShrink: 0.12,
+        maxShrink: 0.15,
 
         /* Множитель разрешения съёмки. 2 — как было. */
         captureScale: 2,
+
+        /* Ширина «листа», с которого снимается документ, CSS px.
+           Снимаем не экран, а копию этой ширины: тогда вёрстка не зависит
+           от размера окна и ничего не обрезается справа.
+           640 px ≈ 169 мм — ширина строки Word при полях 2/1 см. */
+        captureWidth: 640,
+
+        /* Пустые абзацы в конце текста (их ставят в Word, чтобы
+           «отодвинуть» подпись вниз) в PDF только сдвигают QR-коды
+           на следующий лист — убираем. Подряд идущие пустые абзацы
+           внутри текста сводим к одному. */
+        trimEmptyParagraphs: true,
 
         /* Качество JPEG. 0.92 даёт файл втрое меньше при той же
            визуальной чёткости, чем прежняя единица. */
@@ -206,36 +350,92 @@
         return pages;
     }
 
+    /** Пустой блок: только пробелы и &nbsp;, без картинок и таблиц. */
+    function isEmptyBlock(el) {
+        if (el.querySelector('img, svg, canvas, table, iframe')) return false;
+        return (el.textContent || '').replace(/[\s ​]/g, '') === '';
+    }
+
+    /** Есть ли что-то значимое после el внутри root. */
+    function hasContentAfter(el, root) {
+        for (let node = el; node && node !== root; node = node.parentElement) {
+            for (let sib = node.nextSibling; sib; sib = sib.nextSibling) {
+                if (sib.nodeType === 3 && sib.textContent.replace(/[\s ​]/g, '')) return true;
+                if (sib.nodeType === 1 && !isEmptyBlock(sib)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Убирает пустые абзацы в конце текста документа и сводит
+     * подряд идущие пустые абзацы к одному. Работает на копии.
+     */
+    function trimEmptyParagraphs(root) {
+        root.querySelectorAll('.doc-text').forEach(text => {
+            const paras = Array.from(text.querySelectorAll('p')).filter(p => !p.closest('table'));
+
+            // Хвост: с конца, пока абзац пуст и после него ничего нет.
+            for (let i = paras.length - 1; i >= 0; i--) {
+                const p = paras[i];
+                if (!isEmptyBlock(p) || hasContentAfter(p, text)) break;
+                p.remove();
+                paras.pop();
+            }
+
+            // Внутри: второй и следующие пустые абзацы подряд.
+            let prev = null;
+            paras.forEach(p => {
+                if (!p.isConnected) return;
+                const empty = isEmptyBlock(p);
+                if (empty && prev && prev.empty && p.previousElementSibling === prev.el) {
+                    p.remove();
+                    return;
+                }
+                prev = { el: p, empty };
+            });
+        });
+    }
+
     function downloadAsPDF() {
-        const element = document.getElementById('printPage');
-        if (!element) return;
+        const source = document.getElementById('printPage');
+        if (!source) return;
 
-        // html2canvas не умеет снимать содержимое iframe —
-        // прячем их и подписи к ним на время съёмки.
-        const iframeTexts = Array.from(element.querySelectorAll('.iframe-text'));
-        const iframeTextsDisplay = iframeTexts.map(el => el.style.display);
-        iframeTexts.forEach(el => el.style.display = 'none');
+        /* Снимаем не сам экран, а копию фиксированной ширины рядом
+           с ним (за пределами видимой области): экранный вид не
+           меняется, а результат не зависит от ширины окна. */
+        const sandbox = document.createElement('div');
+        sandbox.style.cssText = 'position:absolute; left:-10000px; top:0; background:#fff; width:'
+            + PDF_OPTIONS.captureWidth + 'px;';
 
-        const iframes = Array.from(element.querySelectorAll('iframe'));
-        const iframesDisplay = iframes.map(el => el.style.display);
-        iframes.forEach(el => el.style.display = 'none');
+        const element = source.cloneNode(true);
+        element.style.width = PDF_OPTIONS.captureWidth + 'px';
+        element.style.maxWidth = 'none';
+        element.style.margin = '0';
+        element.style.background = '#fff';
+        sandbox.appendChild(element);
+        source.parentNode.insertBefore(sandbox, source.nextSibling);
 
+        // html2canvas не умеет снимать содержимое iframe — убираем их из копии.
+        element.querySelectorAll('iframe, .iframe-text').forEach(el => el.remove());
+
+        if (PDF_OPTIONS.trimEmptyParagraphs) trimEmptyParagraphs(element);
         if (PDF_OPTIONS.compact) element.classList.add('pdf-compact');
 
-        const restore = () => {
-            element.classList.remove('pdf-compact');
-            iframes.forEach((el, i) => el.style.display = iframesDisplay[i]);
-            iframeTexts.forEach((el, i) => el.style.display = iframeTextsDisplay[i]);
-        };
+        const restore = () => sandbox.remove();
 
-        // Два кадра ожидания: после смены класса браузер должен
-        // пересчитать раскладку, иначе снимем старые размеры.
+        // Два кадра ожидания: браузер должен разложить копию,
+        // иначе снимем неверные размеры.
         requestAnimationFrame(() => requestAnimationFrame(() => {
 
             const cssWidth = element.getBoundingClientRect().width;
             const breaksCss = collectBreakpoints(element);
 
-            html2canvas(element, { scale: PDF_OPTIONS.captureScale, useCORS: true })
+            html2canvas(element, {
+                scale: PDF_OPTIONS.captureScale,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+            })
                 .then(canvas => {
                     restore();
 

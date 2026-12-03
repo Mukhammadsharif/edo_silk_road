@@ -7,9 +7,7 @@
             </div>
         @endif
 
-        <div class="sent-doc-date-number">
-            {{ date('d.m.Y', strtotime($document->doc_date)) }}
-        </div>
+        @include('templates.doc-number-date')
 
         @if(!in_array($journal->journal?->doc_code, ['ORDER_F', 'STATEMENT', 'COMMAND']))
             @include('qr-code-doc.templates.header-verifier')

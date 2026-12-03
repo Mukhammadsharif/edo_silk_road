@@ -5,7 +5,7 @@
             @foreach($agreement_users as $key => $item)
                 <tr class="{{ $loop->even ? 'row-alt' : '' }}">
                     <td class="position-cell">
-                        <span class="position-label">{{ __('field.position') ?? 'Должность' }}:</span>
+                        <span class="position-label">{{ ['uz' => 'Lavozim', 'kr' => 'Лавозим', 'ru' => 'Должность', 'en' => 'Position'][$document->doc_lang ?? ''] ?? 'Lavozim' }}:</span>
                         <span class="position-value">{{ $item->toUser->userPost->docLang($item->toUser->userPost->id, $document->doc_lang)??'' }}</span>
                     </td>
                     <td class="qr-cell">

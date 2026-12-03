@@ -25,9 +25,7 @@
                                 </div>
                             @endif
 
-                            <div class="sent-doc-date-number">
-                                {{ date('d.m.Y', strtotime($document->doc_date)) }}
-                            </div>
+                            @include('templates.doc-number-date')
 
                             <div class="table-tr-3td">
                                 <table>

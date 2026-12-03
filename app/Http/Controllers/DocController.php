@@ -71,17 +71,9 @@ class DocController extends Controller
         $today = Carbon::now()->format('Y-m-d');
 
         if ($status == '12') {
-            $search->whereHas('doc', function ($query) use ($today) {
-                $query->where(function ($docQuery) use ($today) {
-                    $docQuery->where('doc_term', '<', $today)
-                        ->whereNotIn('status', [2, 9, 10, 11]);
-                });
-            });
+            $search->overdue($today);
         } elseif ($status == '14') {
-            $search->whereNotIn('status', [2, 10, 11])
-                ->whereHas('directorResolution', function ($directorResolutionQuery) use ($today) {
-                    $directorResolutionQuery->where('res_term', '<', $today);
-                });
+            $search->resolutionOverdue($today);
         } elseif ($status) {
             $search->where('status', $status);
         }

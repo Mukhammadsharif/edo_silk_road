@@ -31,9 +31,7 @@
                                 @include('office.journal.work.templates.header-verifier')
                             @endif
 
-                            <div class="sent-doc-date-number">
-                                {{ date('d.m.Y', strtotime($document->doc_date)) }}
-                            </div>
+                            @include('templates.doc-number-date')
 
                             @if($journal->journal->doc_code === 'ORDER_F' && $document->dep)
                                 <div class="table-tr-3td">

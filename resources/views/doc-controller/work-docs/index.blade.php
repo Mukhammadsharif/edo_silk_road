@@ -290,8 +290,6 @@
                                         </option>
                                     @empty
                                     @endforelse
-                                    <option value="12" {{ ($status == 12 ? "selected":"") }}>{{ __('field.deadline_expired') }}</option>
-                                    <option value="14" {{ ($status == 14 ? "selected":"") }}>{{ __('field.resolution_expired') }}</option>
                                 </select>
                             </div>
 
@@ -504,11 +502,8 @@
                             const selected = (savedStatus == item.code) ? 'selected' : '';
                             statusOptions += `<option value="${item.code}" ${selected}>${item.name}</option>`;
                         });
-                        // Добавляем специальные статусы
-                        const expiredSelected = (savedStatus == '12') ? 'selected' : '';
-                        const resExpiredSelected = (savedStatus == '14') ? 'selected' : '';
-                        statusOptions += `<option value="12" ${expiredSelected}>{{ __('field.deadline_expired') }}</option>`;
-                        statusOptions += `<option value="14" ${resExpiredSelected}>{{ __('field.resolution_expired') }}</option>`;
+                        // Статусы 12/14 («Просрочено», «Срок исполнения истёк») приходят из справочника —
+                        // отдельно их не добавляем, иначе в списке дубли с непереведёнными подписями.
                         $statusSelect.html(statusOptions).prop('disabled', false);
 
                         // Пользователи
