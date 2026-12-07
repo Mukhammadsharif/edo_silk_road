@@ -65,15 +65,9 @@ class DocumentFeedService
 
         // Спец-статусы из web (12 = просроченные, 14 = просрочена резолюция)
         if ($status == '12') {
-            $search->whereHas('doc', function ($qd) use ($today) {
-                $qd->where('doc_term', '<', $today)
-                    ->whereNotIn('status', [2, 9, 10, 11]);
-            });
+            $search->overdue($today);
         } elseif ($status == '14') {
-            $search->whereNotIn('status', [2, 10, 11])
-                ->whereHas('directorResolution', function ($qr) use ($today) {
-                    $qr->where('res_term', '<', $today);
-                });
+            $search->resolutionOverdue($today);
         } elseif ($status) {
             $search->where('status', $status);
         } else {

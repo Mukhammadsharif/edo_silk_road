@@ -129,9 +129,8 @@ class HomeController extends Controller
 
         $process_end = DocumentJournals::where('status', 10)->count();
 
-        $expired = DocumentJournals::whereHas('doc', function ($query) use ($now) {
-            $query->where('doc_term', '<', $now)->whereNotIn('status', [2, 9, 10, 11]);
-        })->whereNotIn('status', [1, 4, 13])->count();
+        // Просрочка — по тем же правилам, что фильтр «Просрочено» (скоуп overdue).
+        $expired = DocumentJournals::whereNotIn('status', [1, 4, 13])->overdue($now)->count();
 
         $all = DocumentJournals::whereNotIn('status', [1, 4])->count();
 
@@ -194,10 +193,13 @@ class HomeController extends Controller
         $statusDone    = DocumentJournals::where('org_unit_id', $orgId)->where('status', 10)->count();
         $statusEnsured = DocumentJournals::where('org_unit_id', $orgId)->where('status', 11)->count();
 
+        // Просроченные: истёк срок документа ИЛИ срок исполнения резолюции.
+        // Раньше учитывался только срок документа, и документы «В процессе»
+        // с просроченной резолюцией на дашборд не попадали.
         $statusExpired = DocumentJournals::where('org_unit_id', $orgId)
-            ->whereHas('doc', function ($q) use ($today) {
-                $q->where('doc_term', '<', $today)->whereNotIn('status', [2, 9, 10, 11]);
-            })->whereNotIn('status', [1, 4, 13])->count();
+            ->whereNotIn('status', [1, 4, 13])
+            ->overdue($today)
+            ->count();
 
         $totalDocs = DocumentJournals::where('org_unit_id', $orgId)->whereNotIn('status', [1, 4])->count();
 
