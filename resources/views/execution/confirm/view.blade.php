@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 <link rel="stylesheet" href="{{ asset('css/templates/universal-document-view.css') }}">
+<link rel="stylesheet" href="{{ asset('css/templates/file-viewer.css') }}">
 
 @section('content')
     <div class="work-view-page-modern">
@@ -100,4 +101,7 @@
         });
     </script>
 
+    {{-- Просмотр вложений (PDF, Word…) во входящих: без этого карточка
+         была без стилей и PDF показывался в окошке 300×150. --}}
+    @include('templates.file-viewer-js')
 @endsection
