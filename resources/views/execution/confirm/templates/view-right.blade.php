@@ -778,7 +778,7 @@
                             <i data-lucide="printer"></i> {{ __('action.print') }}
                         </button>
 
-                        @if(in_array($journal->status, [9,10,11]) && $journal->journal->doc_code !== 'BASE_INCOMING')
+                        @if(in_array($journal->status, [9,10,11]))
                             <br><br>
                             @include('qr-code-doc.qr-code-view')
                             <input id="doc_id" value="{{ $document->id }}" hidden>

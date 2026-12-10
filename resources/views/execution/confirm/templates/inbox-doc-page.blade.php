@@ -5,6 +5,8 @@
             {!! $html_doc !!}
         @endif
 
+        @include('templates.inbox-qr')
+
             @forelse($documentFiles as $file)
                 @include('templates.file-viewer', ['file' => $file])
             @empty

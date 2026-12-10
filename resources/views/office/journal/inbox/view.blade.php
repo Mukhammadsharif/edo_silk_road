@@ -56,6 +56,8 @@
                         <div class="printPage" id="printPage">
                             <div class="doc-text mt-3">{!! $document->doc_text??'' !!}</div>
 
+                            @include('templates.inbox-qr')
+
                             {{-- ═══════════ ВЛОЖЕНИЯ ═══════════
                              | Раньше здесь стоял @switch на jpg/jpeg/png/pdf,
                              | и файл любого другого типа — word, excel,

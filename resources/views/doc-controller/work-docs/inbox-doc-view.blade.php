@@ -53,6 +53,8 @@
                         </div>
                         <div class="printPage" id="printPage">
                             <div class="doc-text mt-3">{!! $document->doc_text??'' !!}</div>
+
+                            @include('templates.inbox-qr')
                             @forelse($documentFiles as $file)
                                 @include('templates.file-viewer', ['file' => $file])
                             @empty

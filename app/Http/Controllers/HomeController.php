@@ -34,12 +34,15 @@ class HomeController extends Controller
         $my_out_docs_menu_id = 0;
         $doc_conf_menu_id = 0;
 
+        $menuCodes = [];
+
         $sidebarMenus = Auth::user()->sidebarMenus();
         if ($sidebarMenus) {
             foreach ($sidebarMenus as $menu) {
                 if ($menu->child) {
                     foreach ($menu->child as $child) {
                         if (isset($child->menuList->code)) {
+                            $menuCodes[] = $child->menuList->code;
                             if ($child->menuList->code == 'DOC_EXEC') {
                                 $doc_exec_menu_id = $child->menuCount($child->id);
                             } elseif ($child->menuList->code == 'DOC_SIGN') {
@@ -71,6 +74,8 @@ class HomeController extends Controller
             'my_docs_menu_id' => $my_docs_menu_id,
         ];
 
+        $overdue = $this->overdueCard($menuCodes);
+
         if ($this->isSuperUser()) {
             $users = User::all();
             $totalEmpCount = $users->count();
@@ -101,7 +106,72 @@ class HomeController extends Controller
             $directorStats = $this->buildDirectorStats($this->organizationId());
         }
 
-        return view('home', compact('authRoleName', 'docs_count', 'employees', 'app_temps', 'isOwner', 'pendingSubscription', 'isDirector', 'directorStats'));
+        return view('home', compact('authRoleName', 'docs_count', 'employees', 'app_temps', 'isOwner', 'pendingSubscription', 'isDirector', 'directorStats', 'overdue'));
+    }
+
+    /**
+     * Карточка «Просроченные» на главной — для всех пользователей.
+     *
+     * Число и ссылка берутся из того списка, который пользователю доступен
+     * по меню, чтобы по клику открывались ровно те же документы:
+     *   ALL_DOCS    -> все документы организации (контроль документов);
+     *   DOC_CONF    -> документы на резолюции у пользователя;
+     *   DOC_CONTROL -> документы на контроле исполнения;
+     *   DOC_EXEC    -> документы, где пользователь исполнитель;
+     *   иначе       -> созданные пользователем рабочие документы.
+     * Правила просрочки — скоуп DocumentJournals::overdue().
+     */
+    private function overdueCard(array $menuCodes): ?array
+    {
+        $today = Carbon::now()->format('Y-m-d');
+        $orgId = $this->organizationId();
+        $workIds = $this->authActiveUserIds();
+
+        if (in_array('ALL_DOCS', $menuCodes)) {
+            $query = $this->isSuperUser()
+                ? DocumentJournals::query()
+                : DocumentJournals::where('org_unit_id', $orgId);
+            $query->whereNotIn('status', [1, 4, 13]);
+            $route = 'doc-controller.work-docs';
+        } elseif (in_array('DOC_CONF', $menuCodes)) {
+            $query = DocumentJournals::where('org_unit_id', $orgId)
+                ->whereHas('executionSteps', function ($q) use ($workIds) {
+                    $q->whereIn('to_user', $workIds)->whereHas('role', fn ($r) => $r->where('doc_code', 'RESOL'));
+                })->whereNotIn('status', [1, 4, 5, 6, 7, 13]);
+            $route = 'documents.for-confirm.index';
+        } elseif (in_array('DOC_CONTROL', $menuCodes)) {
+            $controls = \App\Models\Journal\JournalTypeControls::where('status', 1)->pluck('journal_type_id')->toArray();
+            $fsControlOn  = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', true);
+            $fsControlOff = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', false);
+            $query = DocumentJournals::where('org_unit_id', $orgId)
+                ->whereNotIn('status', [1, 13])
+                ->where(function ($q) use ($controls, $fsControlOn, $fsControlOff) {
+                    $q->whereIn('id', $fsControlOn)
+                        ->orWhere(function ($q2) use ($controls, $fsControlOff) {
+                            $q2->whereIn('j_type', $controls)->whereNotIn('id', $fsControlOff);
+                        });
+                });
+            $route = 'documents.for-control.index';
+        } elseif (in_array('DOC_EXEC', $menuCodes)) {
+            $query = DocumentJournals::where('org_unit_id', $orgId)
+                ->whereHas('executionSteps', function ($q) use ($workIds) {
+                    $q->whereIn('to_user', $workIds)->where('status', '>', 1)
+                        ->whereHas('role', fn ($r) => $r->where('doc_code', 'EXEC'));
+                })->where('status', '>', 7)->where('status', '!=', 13);
+            $route = 'documents.for-execution.index';
+        } elseif (in_array('OF_W_DOC', $menuCodes)) {
+            $query = DocumentJournals::whereHas('journal', function ($q) {
+                $q->whereNotIn('doc_code', ['BASE_INCOMING', 'BASE_OUTGOING']);
+            })->whereIn('created_user', $workIds)->where('status', '!=', 13);
+            $route = 'office.work-docs';
+        } else {
+            return null;
+        }
+
+        return [
+            'count' => $query->overdue($today)->count(),
+            'url'   => route($route, ['status' => 12]),
+        ];
     }
 
     public function lang($locale)

@@ -163,6 +163,12 @@
                                 @empty
                                     <option>{{ __('not_found') }}</option>
                                 @endforelse
+                                @php($overdueStatus = \App\Models\Admin\StatusList::where('type', 'work_document')->where('code', 12)->first())
+                                @if($overdueStatus)
+                                    <option value="12" {{ ($status == '12' ? "selected":"") }}>
+                                        {{ $overdueStatus->lang($overdueStatus->id) }}
+                                    </option>
+                                @endif
                             </select>
                         </div>
 

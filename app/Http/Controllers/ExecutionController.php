@@ -59,7 +59,7 @@ class ExecutionController extends Controller
         $doc_type = $request->input('doc_type');
         $date_from = $request->input('date_from');
         $date_till = $request->input('date_till');
-        $status = $request->input('status');
+        $status = $request->input('status') ?: 'all';
         $created_user = $request->input('created_user');
 
         /* Двухэтапный фильтр журналов.
@@ -95,7 +95,11 @@ class ExecutionController extends Controller
                 });
             })->where('status', '>', 7);
 
-        if ($status != 'all') {
+        if ($status == '12') {
+            // «Просрочено» (ссылка с дашборда): все документы исполнителя,
+            // у которых истёк срок документа или резолюции
+            $search->overdue(Carbon::now()->format('Y-m-d'));
+        } elseif ($status != 'all') {
             $search = DocumentJournals::where('org_unit_id', $this->organizationId())
                 ->whereHas('executionSteps', function ($query) use ($statusArray, $workIds) {
                     $query->whereIn('to_user', $workIds)->whereIn('status', $statusArray)->whereHas('role', function ($query) {
@@ -167,7 +171,7 @@ class ExecutionController extends Controller
         $doc_type = $request->input('doc_type');
         $date_from = $request->input('date_from');
         $date_till = $request->input('date_till');
-        $status = $request->input('status')??2;
+        $status = $request->input('status') ?: 'all';
         $created_user = $request->input('created_user');
 
         /* Двухэтапный фильтр журналов.
@@ -271,7 +275,7 @@ class ExecutionController extends Controller
         $doc_type = $request->input('doc_type');
         $date_from = $request->input('date_from');
         $date_till = $request->input('date_till');
-        $status = $request->input('status')??2;
+        $status = $request->input('status') ?: 'all';
         $created_user = $request->input('created_user');
 
         /* Двухэтапный фильтр журналов.
@@ -376,7 +380,7 @@ class ExecutionController extends Controller
         $doc_type = $request->input('doc_type');
         $date_from = $request->input('date_from');
         $date_till = $request->input('date_till');
-        $status = $request->input('status');
+        $status = $request->input('status') ?: 'all';
         $created_user = $request->input('created_user');
 
         /* Двухэтапный фильтр журналов.

@@ -44,9 +44,12 @@
         </div>
 
 
+        @php
+            $statCol = !empty($overdue) ? 'col-xl col-lg-4 col-md-6' : 'col-xl-3 col-lg-6 col-md-6';
+        @endphp
         <div class="row g-4 mb-4">
 
-            <div class="col-xl-3 col-lg-6 col-md-6">
+            <div class="{{ $statCol }}">
                 <div class="stat-card gradient-red">
                     <div class="card-icon">
                         <i data-lucide="file-check"></i>
@@ -65,7 +68,7 @@
             </div>
 
 
-            <div class="col-xl-3 col-lg-6 col-md-6">
+            <div class="{{ $statCol }}">
                 <div class="stat-card gradient-orange">
                     <div class="card-icon">
                         <i data-lucide="pen-tool"></i>
@@ -84,7 +87,7 @@
             </div>
 
 
-            <div class="col-xl-3 col-lg-6 col-md-6">
+            <div class="{{ $statCol }}">
                 <div class="stat-card gradient-blue">
                     <div class="card-icon">
                         <i data-lucide="users"></i>
@@ -103,7 +106,7 @@
             </div>
 
             <!-- 4 -->
-            <div class="col-xl-3 col-lg-6 col-md-6">
+            <div class="{{ $statCol }}">
                 <div class="stat-card gradient-green">
                     <div class="card-icon">
                         <i data-lucide="folder"></i>
@@ -120,6 +123,26 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Просроченные: число из списка, доступного пользователю по меню --}}
+            @if(!empty($overdue))
+                <div class="{{ $statCol }}">
+                    <div class="stat-card gradient-purple">
+                        <div class="card-icon">
+                            <i data-lucide="alarm-clock-off"></i>
+                        </div>
+                        <div class="card-content">
+                            <h3>{{ $overdue['count'] }}</h3>
+                            <p>{{ ['uz' => "Muddati o'tgan", 'kr' => 'Муддати ўтган', 'ru' => 'Просроченные', 'en' => 'Overdue'][app()->getLocale()] ?? "Muddati o'tgan" }}</p>
+                        </div>
+                        <div class="stat-overlay"></div>
+                        <div class="stat-overlay2"></div>
+                        <div class="access">
+                            <a href="{{ $overdue['url'] }}"><i data-lucide="arrow-right" class="text-white"></i></a>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
 
         {{-- ═══════════════════════════════════════════════════════════════

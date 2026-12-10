@@ -84,8 +84,6 @@ class JournalController extends Controller
             $search->resolutionOverdue($today);
         } elseif ($status) {
             $search->where('status', $status);
-        } else {
-            $search->where('status', '!=', 2);
         }
 
         if ($doc_type && $doc_type != 'all') {
