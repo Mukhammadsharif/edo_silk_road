@@ -266,7 +266,7 @@
                                                     && $journal->workEcpInfo($document->id, $sign_user->to_user)->docInfo)
                                                     <i data-lucide="feather" style="font-size: 18px; cursor: pointer" onclick="showEspInfo({{ $sign_user->id }})"></i>
 
-                                                    @include('templates.ecp.signer-ecp-information')
+                                                    @include('templates.ecp.signer-ecp-information', ['signer' => $sign_user])
                                                 @endif
                                             </div>
                                             @if($item->status != (int)1)
