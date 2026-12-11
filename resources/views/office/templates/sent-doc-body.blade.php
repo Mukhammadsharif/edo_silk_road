@@ -1,5 +1,6 @@
+@include('templates.paper-fit')
 <div class="work-doc-subpage" id="pdf3">
-    <div id="printPage" class="printPage">
+    <div id="printPage" class="printPage paper-fit">
         <!-- Document Header with Logo/Banner -->
         <div class="document-header-modern">
 {{--            <div class="header-banner">--}}

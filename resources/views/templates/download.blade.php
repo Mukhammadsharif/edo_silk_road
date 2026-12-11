@@ -488,6 +488,12 @@
             });
         }
 
+        // Экранное ужатие широких таблиц (templates/paper-fit) в файл не переносим
+        element.querySelectorAll('.doc-table-fit').forEach(w => {
+            w.style.removeProperty('--tw');
+            w.style.removeProperty('--tz');
+        });
+
         // html2canvas не умеет снимать содержимое iframe — убираем их из копии.
         element.querySelectorAll('iframe, .iframe-text').forEach(el => el.remove());
 
