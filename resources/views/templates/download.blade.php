@@ -397,9 +397,73 @@
         });
     }
 
-    function downloadAsPDF() {
+    /* ═══════════ ВЛОЖЕНИЯ В СКАЧИВАЕМОМ PDF ═══════════
+     | html2canvas не снимает iframe, поэтому PDF-вложение (входящие)
+     | раньше в файл не попадало. Его страницы заранее рисуем через
+     | pdf.js (renderPdfPages из print/iframe-print) и добавляем в конец
+     | файла — каждую на свой лист, вписанной в поля.
+     */
+    let downloadBusy = false;
+
+    async function collectAttachmentPages(source) {
+        if (typeof renderPdfPages !== 'function') return [];
+        const frames = [...source.querySelectorAll('iframe.file-viewer-frame')].filter(f => f.src);
+        const pages = [];
+        for (const frame of frames) {
+            try {
+                pages.push(...await renderPdfPages(frame.src));
+            } catch (e) {
+                console.error('Не удалось добавить вложение в PDF', e);
+            }
+        }
+        return pages;
+    }
+
+    function loadImage(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = src;
+        });
+    }
+
+    async function appendAttachmentPages(pdf, pages) {
+        const m = PDF_OPTIONS.margins;
+        const boxW = 210 - m.left - m.right;
+        const boxH = 297 - m.top - m.bottom;
+        for (const src of pages) {
+            const img = await loadImage(src);
+            const k = Math.min(boxW / img.width, boxH / img.height);
+            const w = img.width * k;
+            const h = img.height * k;
+            pdf.addPage();
+            pdf.addImage(src, 'JPEG', m.left + (boxW - w) / 2, m.top, w, h);
+        }
+    }
+
+    function setDownloadButtonsBusy(busy) {
+        document.querySelectorAll('[onclick="downloadAsPDF()"]').forEach(btn => {
+            btn.disabled = busy;
+            btn.style.opacity = busy ? '0.6' : '';
+            btn.style.cursor = busy ? 'progress' : '';
+        });
+    }
+
+    async function downloadAsPDF() {
         const source = document.getElementById('printPage');
-        if (!source) return;
+        if (!source || downloadBusy) return;
+
+        downloadBusy = true;
+        setDownloadButtonsBusy(true);
+        const done = () => { downloadBusy = false; setDownloadButtonsBusy(false); };
+
+        let attachmentPages = [];
+        try {
+            attachmentPages = await collectAttachmentPages(source);
+        } catch (e) {
+            console.error(e);
+        }
 
         /* Снимаем не сам экран, а копию фиксированной ширины рядом
            с ним (за пределами видимой области): экранный вид не
@@ -415,6 +479,14 @@
         element.style.background = '#fff';
         sandbox.appendChild(element);
         source.parentNode.insertBefore(sandbox, source.nextSibling);
+
+        // Карточки PDF-вложений: их страницы уже добавлены в конец файла,
+        // а пустая шапка с именем файла на листе документа не нужна.
+        if (attachmentPages.length) {
+            element.querySelectorAll('.file-viewer-card').forEach(card => {
+                if (card.querySelector('iframe.file-viewer-frame')) card.remove();
+            });
+        }
 
         // html2canvas не умеет снимать содержимое iframe — убираем их из копии.
         element.querySelectorAll('iframe, .iframe-text').forEach(el => el.remove());
@@ -518,11 +590,15 @@
                         );
                     });
 
-                    const filename = document.querySelector('#downloadName')?.value || '1';
-                    pdf.save(`${filename}.pdf`);
+                    return appendAttachmentPages(pdf, attachmentPages).then(() => {
+                        const filename = document.querySelector('#downloadName')?.value || '1';
+                        pdf.save(`${filename}.pdf`);
+                        done();
+                    });
                 })
                 .catch(error => {
                     restore();
+                    done();
                     console.error('Error:', error);
                     alert('Failed to generate PDF');
                 });

@@ -778,6 +778,13 @@
                             <i data-lucide="printer"></i> {{ __('action.print') }}
                         </button>
 
+                        <button type="button" onclick="downloadAsPDF()" class="btn-modern btn-secondary">
+                            <i data-lucide="download"></i> {{ __('action.download') }}
+                        </button>
+                        <input id="downloadName"
+                               value="{{ $journal->journal->lang($journal->journal->lang_id)??'-' }} - {{ $journal->fromUser->personal->shortName()??'' }}"
+                               hidden/>
+
                         @if(in_array($journal->status, [9,10,11]))
                             <br><br>
                             @include('qr-code-doc.qr-code-view')
