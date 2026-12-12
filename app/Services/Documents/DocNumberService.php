@@ -136,7 +136,11 @@ class DocNumberService
         });
     }
 
-    /** Занят ли номер документом того же типа (или его подтипов) в организации. */
+    /**
+     * Занят ли номер документом того же типа (или его подтипов) в организации.
+     * Удалённые документы (статусы 4 и 13) номер не держат — его можно
+     * выдать заново.
+     */
     public function isTaken(DocNumberTemplate $template, string $docNumber, ?int $exceptDocId = null): bool
     {
         $typeIds = JournalTypes::where('parent_id', $template->journal_type_id)
@@ -148,6 +152,7 @@ class DocNumberService
             ->join('document_journals', 'document_journals.doc_id', '=', 'documents.id')
             ->where('document_journals.org_unit_id', $template->org_unit_id)
             ->whereIn('document_journals.j_type', $typeIds)
+            ->whereNotIn('document_journals.status', [4, 13])
             ->where('documents.doc_number', $docNumber)
             ->when($exceptDocId, fn ($q) => $q->where('documents.id', '!=', $exceptDocId))
             ->exists();
