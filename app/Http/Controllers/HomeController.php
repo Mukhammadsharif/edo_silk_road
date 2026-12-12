@@ -26,53 +26,78 @@ class HomeController extends Controller
         //
         $authRoleName = $this->authActiveUserRoleNames();
 
-        $doc_exec_menu_id = 0;
-        $doc_sign_menu_id = 0;
-        $doc_approve_menu_id = 0;
-        $my_work_docs_menu_id = 0;
-        $my_in_docs_menu_id = 0;
-        $my_out_docs_menu_id = 0;
-        $doc_conf_menu_id = 0;
+        /* ═══ Карточки главной — по разделам меню пользователя ═══
+         | Раньше было четыре жёстких карточки (подтверждение, подпись,
+         | согласование, «мои документы»). У сотрудника, которому
+         | приходят документы на исполнение или контроль, все они
+         | показывали 0, а реальные числа были только в бейджах меню.
+         |
+         | Теперь карточка есть у каждого документного раздела, который
+         | есть в меню пользователя. Название, ссылка и число берутся из
+         | того же пункта меню и той же RoleMenu::menuCount, что и бейдж,
+         | поэтому карточка всегда совпадает с меню.
+         */
+        $cardCodes = [
+            'DOC_CONF'    => ['icon' => 'file-check',   'class' => 'gradient-red'],
+            'DOC_SIGN'    => ['icon' => 'pen-tool',     'class' => 'gradient-orange'],
+            'DOC_APPROVE' => ['icon' => 'users',        'class' => 'gradient-blue'],
+            'DOC_EXEC'    => ['icon' => 'list-checks',  'class' => 'gradient-green'],
+            'DOC_CONTROL' => ['icon' => 'shield-check', 'class' => 'gradient-warning'],
+        ];
+        // Черновики и возвращённые на доработку — одна карточка на три раздела
+        $myDocCodes = ['OF_W_DOC', 'OF_IN_DOC', 'OF_OUT_DOC'];
 
         $menuCodes = [];
+        $cardsByCode = [];
+        $myDocsCount = 0;
+        $myDocsUrl = null;
 
-        $sidebarMenus = Auth::user()->sidebarMenus();
-        if ($sidebarMenus) {
-            foreach ($sidebarMenus as $menu) {
-                if ($menu->child) {
-                    foreach ($menu->child as $child) {
-                        if (isset($child->menuList->code)) {
-                            $menuCodes[] = $child->menuList->code;
-                            if ($child->menuList->code == 'DOC_EXEC') {
-                                $doc_exec_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'DOC_SIGN') {
-                                $doc_sign_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'DOC_APPROVE') {
-                                $doc_approve_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'OF_W_DOC') {
-                                $my_work_docs_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'OF_OUT_DOC') {
-                                $my_out_docs_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'OF_IN_DOC') {
-                                $my_in_docs_menu_id = $child->menuCount($child->id);
-                            } elseif ($child->menuList->code == 'DOC_CONF') {
-                                $doc_conf_menu_id = $child->menuCount($child->id);
-                            }
-                        }
-                    }
+        $menuItems = collect();
+        foreach (Auth::user()->sidebarMenus() ?? [] as $menu) {
+            $menuItems->push($menu);
+            foreach ($menu->child ?? [] as $child) {
+                $menuItems->push($child);
+            }
+        }
+
+        foreach ($menuItems as $item) {
+            $code = $item->menuList->code ?? null;
+            if (!$code || in_array($code, $menuCodes)) {
+                continue;
+            }
+            $menuCodes[] = $code;
+
+            if (isset($cardCodes[$code])) {
+                $cardsByCode[$code] = $cardCodes[$code] + [
+                    'title' => \App\Models\Admin\MenuList::lang($item->menuList->id),
+                    'url'   => $item->menuList->url_path,
+                    'count' => $item->menuCount($item->id),
+                ];
+            } elseif (in_array($code, $myDocCodes)) {
+                $myDocsCount += $item->menuCount($item->id);
+                if ($code === 'OF_W_DOC' || !$myDocsUrl) {
+                    $myDocsUrl = $item->menuList->url_path;
                 }
             }
         }
 
-        $my_docs_menu_id = $my_work_docs_menu_id + $my_out_docs_menu_id + $my_in_docs_menu_id;
-
-        $docs_count = [
-            'doc_exec_menu_id' => $doc_exec_menu_id,
-            'doc_sign_menu_id' => $doc_sign_menu_id,
-            'doc_approve_menu_id' => $doc_approve_menu_id,
-            'doc_conf_menu_id' => $doc_conf_menu_id,
-            'my_docs_menu_id' => $my_docs_menu_id,
-        ];
+        // Порядок карточек фиксированный, независимо от порядка меню
+        $cards = [];
+        foreach (array_keys($cardCodes) as $code) {
+            if (isset($cardsByCode[$code])) {
+                $cards[] = $cardsByCode[$code];
+            }
+        }
+        if ($myDocsUrl) {
+            $cards[] = [
+                'icon'  => 'folder',
+                'class' => 'gradient-green',
+                'title' => __('menu.my_docs'),
+                'hint'  => ['uz' => 'Qoralama va qaytarilganlar', 'kr' => 'Қоралама ва қайтарилганлар', 'ru' => 'Черновики и возвраты', 'en' => 'Drafts and returned'][app()->getLocale()] ?? null,
+                'url'   => $myDocsUrl,
+                'count' => $myDocsCount,
+            ];
+        }
 
         $overdue = $this->overdueCard($menuCodes);
 
@@ -106,20 +131,23 @@ class HomeController extends Controller
             $directorStats = $this->buildDirectorStats($this->organizationId());
         }
 
-        return view('home', compact('authRoleName', 'docs_count', 'employees', 'app_temps', 'isOwner', 'pendingSubscription', 'isDirector', 'directorStats', 'overdue'));
+        return view('home', compact('authRoleName', 'cards', 'employees', 'app_temps', 'isOwner', 'pendingSubscription', 'isDirector', 'directorStats', 'overdue'));
     }
 
     /**
      * Карточка «Просроченные» на главной — для всех пользователей.
      *
-     * Число и ссылка берутся из того списка, который пользователю доступен
-     * по меню, чтобы по клику открывались ровно те же документы:
+     * Считает просроченные документы по ВСЕМ разделам меню пользователя
+     * вместе (раньше — только по одному, первому по приоритету, и у
+     * сотрудника с резолюцией и контролем выходил 0):
      *   ALL_DOCS    -> все документы организации (контроль документов);
      *   DOC_CONF    -> документы на резолюции у пользователя;
      *   DOC_CONTROL -> документы на контроле исполнения;
      *   DOC_EXEC    -> документы, где пользователь исполнитель;
-     *   иначе       -> созданные пользователем рабочие документы.
-     * Правила просрочки — скоуп DocumentJournals::overdue().
+     *   OF_W_DOC    -> созданные пользователем рабочие документы.
+     * Документ, попавший в несколько разделов, считается один раз.
+     * Ссылка — в контроль документов, если он есть, иначе в раздел
+     * с наибольшим числом просроченных, с фильтром «Просрочено». Правила просрочки — скоуп DocumentJournals::overdue().
      */
     private function overdueCard(array $menuCodes): ?array
     {
@@ -127,49 +155,86 @@ class HomeController extends Controller
         $orgId = $this->organizationId();
         $workIds = $this->authActiveUserIds();
 
+        $scopes = [];   // маршрут списка => условие раздела
+
         if (in_array('ALL_DOCS', $menuCodes)) {
-            $query = $this->isSuperUser()
-                ? DocumentJournals::query()
-                : DocumentJournals::where('org_unit_id', $orgId);
-            $query->whereNotIn('status', [1, 4, 13]);
-            $route = 'doc-controller.work-docs';
-        } elseif (in_array('DOC_CONF', $menuCodes)) {
-            $query = DocumentJournals::where('org_unit_id', $orgId)
-                ->whereHas('executionSteps', function ($q) use ($workIds) {
-                    $q->whereIn('to_user', $workIds)->whereHas('role', fn ($r) => $r->where('doc_code', 'RESOL'));
-                })->whereNotIn('status', [1, 4, 5, 6, 7, 13]);
-            $route = 'documents.for-confirm.index';
-        } elseif (in_array('DOC_CONTROL', $menuCodes)) {
+            $isSuper = $this->isSuperUser();
+            $scopes['doc-controller.work-docs'] = function ($q) use ($isSuper, $orgId) {
+                if (!$isSuper) {
+                    $q->where('org_unit_id', $orgId);
+                }
+                $q->whereNotIn('status', [1, 4, 13]);
+            };
+        }
+        if (in_array('DOC_CONF', $menuCodes)) {
+            $scopes['documents.for-confirm.index'] = function ($q) use ($orgId, $workIds) {
+                $q->where('org_unit_id', $orgId)
+                    ->whereHas('executionSteps', function ($s) use ($workIds) {
+                        $s->whereIn('to_user', $workIds)->whereHas('role', fn ($r) => $r->where('doc_code', 'RESOL'));
+                    })->whereNotIn('status', [1, 4, 5, 6, 7, 13]);
+            };
+        }
+        if (in_array('DOC_CONTROL', $menuCodes)) {
             $controls = \App\Models\Journal\JournalTypeControls::where('status', 1)->pluck('journal_type_id')->toArray();
-            $fsControlOn  = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', true);
-            $fsControlOff = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', false);
-            $query = DocumentJournals::where('org_unit_id', $orgId)
-                ->whereNotIn('status', [1, 13])
-                ->where(function ($q) use ($controls, $fsControlOn, $fsControlOff) {
-                    $q->whereIn('id', $fsControlOn)
-                        ->orWhere(function ($q2) use ($controls, $fsControlOff) {
-                            $q2->whereIn('j_type', $controls)->whereNotIn('id', $fsControlOff);
-                        });
-                });
-            $route = 'documents.for-control.index';
-        } elseif (in_array('DOC_EXEC', $menuCodes)) {
-            $query = DocumentJournals::where('org_unit_id', $orgId)
-                ->whereHas('executionSteps', function ($q) use ($workIds) {
-                    $q->whereIn('to_user', $workIds)->where('status', '>', 1)
-                        ->whereHas('role', fn ($r) => $r->where('doc_code', 'EXEC'));
-                })->where('status', '>', 7)->where('status', '!=', 13);
-            $route = 'documents.for-execution.index';
-        } elseif (in_array('OF_W_DOC', $menuCodes)) {
-            $query = DocumentJournals::whereHas('journal', function ($q) {
-                $q->whereNotIn('doc_code', ['BASE_INCOMING', 'BASE_OUTGOING']);
-            })->whereIn('created_user', $workIds)->where('status', '!=', 13);
-            $route = 'office.work-docs';
-        } else {
+            $scopes['documents.for-control.index'] = function ($q) use ($orgId, $controls) {
+                $fsControlOn  = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', true);
+                $fsControlOff = \App\Models\FreeSignJournalControl::query()->select('j_id')->where('enabled', false);
+                $q->where('org_unit_id', $orgId)
+                    ->whereNotIn('status', [1, 13])
+                    ->where(function ($c) use ($controls, $fsControlOn, $fsControlOff) {
+                        $c->whereIn('id', $fsControlOn)
+                            ->orWhere(function ($c2) use ($controls, $fsControlOff) {
+                                $c2->whereIn('j_type', $controls)->whereNotIn('id', $fsControlOff);
+                            });
+                    });
+            };
+        }
+        if (in_array('DOC_EXEC', $menuCodes)) {
+            $scopes['documents.for-execution.index'] = function ($q) use ($orgId, $workIds) {
+                $q->where('org_unit_id', $orgId)
+                    ->whereHas('executionSteps', function ($s) use ($workIds) {
+                        $s->whereIn('to_user', $workIds)->where('status', '>', 1)
+                            ->whereHas('role', fn ($r) => $r->where('doc_code', 'EXEC'));
+                    })->where('status', '>', 7)->where('status', '!=', 13);
+            };
+        }
+        if (in_array('OF_W_DOC', $menuCodes)) {
+            $scopes['office.work-docs'] = function ($q) use ($workIds) {
+                $q->whereHas('journal', fn ($j) => $j->whereNotIn('doc_code', ['BASE_INCOMING', 'BASE_OUTGOING']))
+                    ->whereIn('created_user', $workIds)->where('status', '!=', 13);
+            };
+        }
+
+        if (!$scopes) {
             return null;
         }
 
+        $count = DocumentJournals::where(function ($q) use ($scopes) {
+            foreach ($scopes as $scope) {
+                $q->orWhere(fn ($sub) => $scope($sub));
+            }
+        })->overdue($today)->count();
+
+        /* Куда вести по клику. Контроль документов охватывает всю
+           организацию — он и есть полный список. Иначе — раздел, где
+           просроченных больше всего (по клику не должен открыться
+           пустой список, когда число на карточке не ноль). */
+        if (isset($scopes['doc-controller.work-docs'])) {
+            $route = 'doc-controller.work-docs';
+        } else {
+            $route = array_key_first($scopes);
+            $best = -1;
+            foreach ($scopes as $key => $scope) {
+                $n = DocumentJournals::where(fn ($q) => $scope($q))->overdue($today)->count();
+                if ($n > $best) {
+                    $best = $n;
+                    $route = $key;
+                }
+            }
+        }
+
         return [
-            'count' => $query->overdue($today)->count(),
+            'count' => $count,
             'url'   => route($route, ['status' => 12]),
         ];
     }

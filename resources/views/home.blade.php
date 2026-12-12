@@ -44,106 +44,51 @@
         </div>
 
 
+        {{-- Карточки — по документным разделам меню пользователя (HomeController::index).
+             Число и ссылка — те же, что у бейджа в меню. «Просроченные» — последней. --}}
         @php
-            $statCol = !empty($overdue) ? 'col-xl col-lg-4 col-md-6' : 'col-xl-3 col-lg-6 col-md-6';
+            $allCards = $cards ?? [];
+            if (!empty($overdue)) {
+                $allCards[] = [
+                    'icon'  => 'alarm-clock-off',
+                    'class' => 'gradient-purple',
+                    'title' => ['uz' => "Muddati o'tgan", 'kr' => 'Муддати ўтган', 'ru' => 'Просроченные', 'en' => 'Overdue'][app()->getLocale()] ?? "Muddati o'tgan",
+                    'url'   => $overdue['url'],
+                    'count' => $overdue['count'],
+                ];
+            }
+            $statCol = count($allCards) <= 5 ? 'col-xl col-lg-4 col-md-6' : 'col-xl-3 col-lg-4 col-md-6';
         @endphp
-        <div class="row g-4 mb-4">
-
-            <div class="{{ $statCol }}">
-                <div class="stat-card gradient-red">
-                    <div class="card-icon">
-                        <i data-lucide="file-check"></i>
-                    </div>
-                    <div class="card-content">
-                        <h3>{{ $docs_count['doc_conf_menu_id'] ?? 0 }}</h3>
-                        <p>{{ __('menu.for_resolution') }}</p>
-                    </div>
-                    <div class="stat-overlay"></div>
-                    <div class="stat-overlay2"></div>
-                    <div class="access">
-                        <a href="{{ route('documents.for-confirm.index') }}"><i data-lucide="arrow-right"
-                                                                                class="text-white"></i></a>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="{{ $statCol }}">
-                <div class="stat-card gradient-orange">
-                    <div class="card-icon">
-                        <i data-lucide="pen-tool"></i>
-                    </div>
-                    <div class="card-content">
-                        <h3>{{ $docs_count['doc_sign_menu_id'] ?? 0 }}</h3>
-                        <p>{{ __('menu.for_sign') }}</p>
-                    </div>
-                    <div class="stat-overlay"></div>
-                    <div class="stat-overlay2"></div>
-                    <div class="access">
-                        <a href="{{ route('documents.for-sign.index') }}"><i data-lucide="arrow-right"
-                                                                             class="text-white"></i></a>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="{{ $statCol }}">
-                <div class="stat-card gradient-blue">
-                    <div class="card-icon">
-                        <i data-lucide="users"></i>
-                    </div>
-                    <div class="card-content">
-                        <h3>{{ $docs_count['doc_approve_menu_id'] ?? 0 }}</h3>
-                        <p>{{ __('menu.for_coillaborate') }}</p>
-                    </div>
-                    <div class="stat-overlay"></div>
-                    <div class="stat-overlay2"></div>
-                    <div class="access">
-                        <a href="{{ route('documents.for-approval.index') }}"><i data-lucide="arrow-right"
-                                                                                 class="text-white"></i></a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4 -->
-            <div class="{{ $statCol }}">
-                <div class="stat-card gradient-green">
-                    <div class="card-icon">
-                        <i data-lucide="folder"></i>
-                    </div>
-                    <div class="card-content">
-                        <h3>{{ $docs_count['my_docs_menu_id'] ?? 0 }}</h3>
-                        <p>{{ __('menu.my_docs') }}</p>
-                    </div>
-                    <div class="stat-overlay"></div>
-                    <div class="stat-overlay2"></div>
-                    <div class="access">
-                        <a href="{{ route('office.work-docs') }}"><i data-lucide="arrow-right"
-                                                                     class="text-white"></i></a>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Просроченные: число из списка, доступного пользователю по меню --}}
-            @if(!empty($overdue))
-                <div class="{{ $statCol }}">
-                    <div class="stat-card gradient-purple">
-                        <div class="card-icon">
-                            <i data-lucide="alarm-clock-off"></i>
-                        </div>
-                        <div class="card-content">
-                            <h3>{{ $overdue['count'] }}</h3>
-                            <p>{{ ['uz' => "Muddati o'tgan", 'kr' => 'Муддати ўтган', 'ru' => 'Просроченные', 'en' => 'Overdue'][app()->getLocale()] ?? "Muddati o'tgan" }}</p>
-                        </div>
-                        <div class="stat-overlay"></div>
-                        <div class="stat-overlay2"></div>
-                        <div class="access">
-                            <a href="{{ $overdue['url'] }}"><i data-lucide="arrow-right" class="text-white"></i></a>
+        @if(count($allCards))
+            <style>
+                /* Карточки одной высоты, даже если название в две строки */
+                .home-stat-row > div { display: flex; }
+                .home-stat-row .stat-card { width: 100%; padding-right: 48px; }
+            </style>
+            <div class="row g-4 mb-4 home-stat-row">
+                @foreach($allCards as $card)
+                    <div class="{{ $statCol }}">
+                        <div class="stat-card {{ $card['class'] }}">
+                            <div class="card-icon">
+                                <i data-lucide="{{ $card['icon'] }}"></i>
+                            </div>
+                            <div class="card-content">
+                                <h3>{{ $card['count'] }}</h3>
+                                <p>{{ $card['title'] }}</p>
+                                @if(!empty($card['hint']))
+                                    <small class="text-white-50">{{ $card['hint'] }}</small>
+                                @endif
+                            </div>
+                            <div class="stat-overlay"></div>
+                            <div class="stat-overlay2"></div>
+                            <div class="access">
+                                <a href="{{ $card['url'] }}"><i data-lucide="arrow-right" class="text-white"></i></a>
+                            </div>
                         </div>
                     </div>
-                </div>
-            @endif
-        </div>
+                @endforeach
+            </div>
+        @endif
 
         {{-- ═══════════════════════════════════════════════════════════════
              ДАШБОРД РУКОВОДИТЕЛЯ  (виден только роли Director / владельцу)
