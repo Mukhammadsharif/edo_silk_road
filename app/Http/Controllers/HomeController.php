@@ -42,7 +42,7 @@ class HomeController extends Controller
             'DOC_SIGN'    => ['icon' => 'pen-tool',     'class' => 'gradient-orange'],
             'DOC_APPROVE' => ['icon' => 'users',        'class' => 'gradient-blue'],
             'DOC_EXEC'    => ['icon' => 'list-checks',  'class' => 'gradient-green'],
-            'DOC_CONTROL' => ['icon' => 'shield-check', 'class' => 'gradient-warning'],
+            'DOC_CONTROL' => ['icon' => 'shield-check', 'class' => 'gradient-teal'],
         ];
         // Черновики и возвращённые на доработку — одна карточка на три раздела
         $myDocCodes = ['OF_W_DOC', 'OF_IN_DOC', 'OF_OUT_DOC'];
@@ -52,15 +52,15 @@ class HomeController extends Controller
         $myDocsCount = 0;
         $myDocsUrl = null;
 
-        $menuItems = collect();
+        $menuItems = [];   // [пункт меню, родительский раздел]
         foreach (Auth::user()->sidebarMenus() ?? [] as $menu) {
-            $menuItems->push($menu);
+            $menuItems[] = [$menu, null];
             foreach ($menu->child ?? [] as $child) {
-                $menuItems->push($child);
+                $menuItems[] = [$child, $menu];
             }
         }
 
-        foreach ($menuItems as $item) {
+        foreach ($menuItems as [$item, $parent]) {
             $code = $item->menuList->code ?? null;
             if (!$code || in_array($code, $menuCodes)) {
                 continue;
@@ -68,8 +68,14 @@ class HomeController extends Controller
             $menuCodes[] = $code;
 
             if (isset($cardCodes[$code])) {
+                $title = \App\Models\Admin\MenuList::lang($item->menuList->id);
+                // Пункт контроля называется «Рабочие документы» — на карточке
+                // это непонятно, берём название раздела («Контроль исполнения»).
+                if ($code === 'DOC_CONTROL' && $parent?->menuList) {
+                    $title = rtrim(\App\Models\Admin\MenuList::lang($parent->menuList->id), " #");
+                }
                 $cardsByCode[$code] = $cardCodes[$code] + [
-                    'title' => \App\Models\Admin\MenuList::lang($item->menuList->id),
+                    'title' => $title,
                     'url'   => $item->menuList->url_path,
                     'count' => $item->menuCount($item->id),
                 ];
@@ -91,7 +97,7 @@ class HomeController extends Controller
         if ($myDocsUrl) {
             $cards[] = [
                 'icon'  => 'folder',
-                'class' => 'gradient-green',
+                'class' => 'gradient-indigo',
                 'title' => __('menu.my_docs'),
                 'hint'  => ['uz' => 'Qoralama va qaytarilganlar', 'kr' => 'Қоралама ва қайтарилганлар', 'ru' => 'Черновики и возвраты', 'en' => 'Drafts and returned'][app()->getLocale()] ?? null,
                 'url'   => $myDocsUrl,

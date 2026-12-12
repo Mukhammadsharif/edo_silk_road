@@ -51,39 +51,75 @@
             if (!empty($overdue)) {
                 $allCards[] = [
                     'icon'  => 'alarm-clock-off',
-                    'class' => 'gradient-purple',
+                    'class' => 'gradient-rose',
                     'title' => ['uz' => "Muddati o'tgan", 'kr' => 'Муддати ўтган', 'ru' => 'Просроченные', 'en' => 'Overdue'][app()->getLocale()] ?? "Muddati o'tgan",
                     'url'   => $overdue['url'],
                     'count' => $overdue['count'],
                 ];
             }
-            $statCol = count($allCards) <= 5 ? 'col-xl col-lg-4 col-md-6' : 'col-xl-3 col-lg-4 col-md-6';
         @endphp
         @if(count($allCards))
             <style>
-                /* Карточки одной высоты, даже если название в две строки */
-                .home-stat-row > div { display: flex; }
-                .home-stat-row .stat-card { width: 100%; padding-right: 48px; }
+                /* Своя сетка вместо колонок Bootstrap 4 (там нет g-4):
+                   карточки равной ширины и высоты, ровно делят ряд,
+                   с отступами и по горизонтали, и между рядами. */
+                .home-stat-grid {
+                    display: grid;
+                    grid-template-columns: repeat(var(--cards, 4), minmax(0, 1fr));
+                    grid-auto-rows: 1fr;
+                    gap: 1.25rem;
+                    margin-bottom: 1.5rem;
+                }
+                @media (max-width: 1399.98px) { .home-stat-grid { grid-template-columns: repeat(var(--cards-md, 3), minmax(0, 1fr)); } }
+                @media (max-width: 991.98px)  { .home-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+                @media (max-width: 575.98px)  { .home-stat-grid { grid-template-columns: 1fr; } }
+                .home-stat-grid .stat-card {
+                    height: 100%;
+                    min-height: 170px;
+                    margin: 0;
+                    padding-right: 3rem;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .home-stat-grid .card-content p {
+                    margin-bottom: 0;
+                    line-height: 1.3;
+                    overflow-wrap: anywhere;
+                }
+                .home-stat-grid .card-content small {
+                    display: block;
+                    margin-top: 2px;
+                    color: rgba(255, 255, 255, .8);
+                    font-size: .75rem;
+                }
+                .gradient-teal   { background: linear-gradient(135deg, #2dd4bf 0%, #0d9488 100%); }
+                .gradient-indigo { background: linear-gradient(135deg, #818cf8 0%, #4f46e5 100%); }
+                .gradient-rose   { background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%); }
             </style>
-            <div class="row g-4 mb-4 home-stat-row">
+            @php
+                $n = count($allCards);
+                // Широкий экран: все в один ряд, если их до 6; иначе — по 4.
+                $cols = $n <= 6 ? $n : 4;
+                // Средний экран: 3 в ряд, а 4 карточки — по 2, чтобы не было «хвоста» из одной.
+                $colsMd = $n == 4 ? 2 : min($n, 3);
+            @endphp
+            <div class="home-stat-grid" style="--cards: {{ $cols }}; --cards-md: {{ $colsMd }};">
                 @foreach($allCards as $card)
-                    <div class="{{ $statCol }}">
-                        <div class="stat-card {{ $card['class'] }}">
-                            <div class="card-icon">
-                                <i data-lucide="{{ $card['icon'] }}"></i>
-                            </div>
-                            <div class="card-content">
-                                <h3>{{ $card['count'] }}</h3>
-                                <p>{{ $card['title'] }}</p>
-                                @if(!empty($card['hint']))
-                                    <small class="text-white-50">{{ $card['hint'] }}</small>
-                                @endif
-                            </div>
-                            <div class="stat-overlay"></div>
-                            <div class="stat-overlay2"></div>
-                            <div class="access">
-                                <a href="{{ $card['url'] }}"><i data-lucide="arrow-right" class="text-white"></i></a>
-                            </div>
+                    <div class="stat-card {{ $card['class'] }}">
+                        <div class="card-icon">
+                            <i data-lucide="{{ $card['icon'] }}"></i>
+                        </div>
+                        <div class="card-content">
+                            <h3>{{ $card['count'] }}</h3>
+                            <p>{{ $card['title'] }}</p>
+                            @if(!empty($card['hint']))
+                                <small>{{ $card['hint'] }}</small>
+                            @endif
+                        </div>
+                        <div class="stat-overlay"></div>
+                        <div class="stat-overlay2"></div>
+                        <div class="access">
+                            <a href="{{ $card['url'] }}"><i data-lucide="arrow-right" class="text-white"></i></a>
                         </div>
                     </div>
                 @endforeach
