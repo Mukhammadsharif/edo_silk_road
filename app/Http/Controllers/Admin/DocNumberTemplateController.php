@@ -151,7 +151,8 @@ class DocNumberTemplateController extends Controller
         $this->ensureOrg($template);
 
         return view('admin.doc-numbering.form', array_merge($this->formData((int) $template->org_unit_id), [
-            'template' => $template,
+            'template'   => $template,
+            'nextNumber' => $this->numbers->peekNumber($template, $template->department_id),
         ]));
     }
 
@@ -163,7 +164,17 @@ class DocNumberTemplateController extends Controller
         $this->ensureOrg($template);
 
         $orgId = (int) $template->org_unit_id;
+        $nextBefore = $this->numbers->peekNumber($template, $template->department_id);
+
         $template->update($this->validated($request, $orgId, $template->id));
+
+        // «Следующий номер» правят, когда нумерацию надо продолжить с другого
+        // номера: начальный номер только поднимает нумерацию, но не опускает.
+        $request->validate(['next_number' => 'nullable|integer|min:1']);
+        $next = (int) $request->input('next_number');
+        if ($next > 0 && $next !== $nextBefore) {
+            $this->numbers->setNextNumber($template->fresh(), $next);
+        }
 
         return redirect()->route('doc-numbering.index', ['org' => $orgId])
             ->with('success', __('message.saved_successfully'));

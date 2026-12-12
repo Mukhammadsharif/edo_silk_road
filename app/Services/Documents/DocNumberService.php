@@ -55,12 +55,47 @@ class DocNumberService
     /** Номер, который получит следующий документ (счётчик не меняется). */
     public function preview(DocNumberTemplate $template, ?int $depId = null): string
     {
+        return $this->format($template, $this->peekNumber($template, $depId), $depId);
+    }
+
+    /**
+     * Порядковый номер, который получит следующий документ — с тем же
+     * пропуском занятых номеров, что и generate(), чтобы предпросмотр
+     * совпадал с тем, что реально выдаётся при сохранении.
+     */
+    public function peekNumber(DocNumberTemplate $template, ?int $depId = null): int
+    {
         $year = $this->counterYear($template);
         $last = (int) DocNumberCounter::where('template_id', $template->id)
             ->where('year', $year)
             ->value('last_number');
 
-        return $this->format($template, $this->nextNumber($template, $last), $depId);
+        $number = $this->nextNumber($template, $last);
+        for ($guard = 0; $guard < 1000 && $this->isTaken($template, $this->format($template, $number, $depId)); $guard++) {
+            $number++;
+        }
+
+        return $number;
+    }
+
+    /**
+     * Задать номер, который получит следующий документ (правка в админке).
+     * Счётчик текущего периода ставится на (номер − 1). Номера, уже занятые
+     * документами, generate() всё равно пропустит — дубликатов не будет.
+     */
+    public function setNextNumber(DocNumberTemplate $template, int $next): void
+    {
+        $next = max($next, 1);
+
+        DocNumberCounter::updateOrCreate(
+            ['template_id' => $template->id, 'year' => $this->counterYear($template)],
+            ['last_number' => $next - 1]
+        );
+
+        // Начальный номер больше следующего перекрыл бы правку (max в nextNumber)
+        if ((int) $template->start_number > $next) {
+            $template->update(['start_number' => $next]);
+        }
     }
 
     /**

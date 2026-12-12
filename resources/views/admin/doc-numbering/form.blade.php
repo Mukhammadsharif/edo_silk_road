@@ -3,9 +3,9 @@
 @php
     $loc = session()->get('locale', app()->getLocale());
     $t = [
-        'uz' => ['title'=>'Hujjatlarni raqamlash','create'=>'Sozlama qo\'shish','edit'=>'Sozlamani tahrirlash','type'=>'Hujjat turi','dep'=>'Bo\'lim','all'=>'Barcha bo\'limlar (umumiy)','prefix'=>'Prefiks','suffix'=>'Suffiks','padding'=>'Raqam uzunligi (0 — nolsiz)','start'=>'Boshlang\'ich raqam','yearly'=>'Har yili raqamlashni 1 dan boshlash','org'=>'Tashkilot','preview'=>'Namuna','hint'=>'Prefiks/suffiksda ishlatish mumkin: {YYYY} — yil, {YY} — yilning 2 raqami, {MM} — oy, {DEP} — bo\'lim kodi.','save'=>'Saqlash','back'=>'Orqaga'],
-        'ru' => ['title'=>'Нумерация документов','create'=>'Добавить настройку','edit'=>'Редактировать настройку','type'=>'Тип документа','dep'=>'Отдел','all'=>'Все отделы (общая)','prefix'=>'Префикс','suffix'=>'Суффикс','padding'=>'Длина номера (0 — без ведущих нулей)','start'=>'Начальный номер','yearly'=>'Начинать нумерацию с 1 каждый год','org'=>'Организация','preview'=>'Пример','hint'=>'В префиксе/суффиксе можно использовать: {YYYY} — год, {YY} — две цифры года, {MM} — месяц, {DEP} — код отдела.','save'=>'Сохранить','back'=>'Назад'],
-        'en' => ['title'=>'Document numbering','create'=>'Add setting','edit'=>'Edit setting','type'=>'Document type','dep'=>'Department','all'=>'All departments (common)','prefix'=>'Prefix','suffix'=>'Suffix','padding'=>'Number length (0 — no leading zeros)','start'=>'Start number','yearly'=>'Restart numbering from 1 every year','org'=>'Organization','preview'=>'Preview','hint'=>'Prefix/suffix may contain: {YYYY} — year, {YY} — 2-digit year, {MM} — month, {DEP} — department code.','save'=>'Save','back'=>'Back'],
+        'uz' => ['title'=>'Hujjatlarni raqamlash','create'=>'Sozlama qo\'shish','edit'=>'Sozlamani tahrirlash','type'=>'Hujjat turi','dep'=>'Bo\'lim','all'=>'Barcha bo\'limlar (umumiy)','prefix'=>'Prefiks','suffix'=>'Suffiks','padding'=>'Raqam uzunligi (0 — nolsiz)','start'=>'Boshlang\'ich raqam','yearly'=>'Har yili raqamlashni 1 dan boshlash','org'=>'Tashkilot','preview'=>'Namuna','hint'=>'Prefiks/suffiksda ishlatish mumkin: {YYYY} — yil, {YY} — yilning 2 raqami, {MM} — oy, {DEP} — bo\'lim kodi.','save'=>'Saqlash','next'=>'Keyingi raqam','next_hint'=>'Keyingi hujjat oladigan raqam. Raqamlashni boshqa raqamdan davom ettirish uchun o\'zgartiring; band raqamlar o\'tkazib yuboriladi.','back'=>'Orqaga'],
+        'ru' => ['title'=>'Нумерация документов','create'=>'Добавить настройку','edit'=>'Редактировать настройку','type'=>'Тип документа','dep'=>'Отдел','all'=>'Все отделы (общая)','prefix'=>'Префикс','suffix'=>'Суффикс','padding'=>'Длина номера (0 — без ведущих нулей)','start'=>'Начальный номер','yearly'=>'Начинать нумерацию с 1 каждый год','org'=>'Организация','preview'=>'Пример','hint'=>'В префиксе/суффиксе можно использовать: {YYYY} — год, {YY} — две цифры года, {MM} — месяц, {DEP} — код отдела.','save'=>'Сохранить','next'=>'Следующий номер','next_hint'=>'Номер, который получит следующий документ. Измените, чтобы продолжить нумерацию с другого номера; занятые номера пропускаются.','back'=>'Назад'],
+        'en' => ['title'=>'Document numbering','create'=>'Add setting','edit'=>'Edit setting','type'=>'Document type','dep'=>'Department','all'=>'All departments (common)','prefix'=>'Prefix','suffix'=>'Suffix','padding'=>'Number length (0 — no leading zeros)','start'=>'Start number','yearly'=>'Restart numbering from 1 every year','org'=>'Organization','preview'=>'Preview','hint'=>'Prefix/suffix may contain: {YYYY} — year, {YY} — 2-digit year, {MM} — month, {DEP} — department code.','save'=>'Save','next'=>'Next number','next_hint'=>'The number the next document will get. Change it to continue numbering from another number; numbers already in use are skipped.','back'=>'Back'],
     ];
     $L = $t[$loc] ?? $t['uz'];
     $isEdit = $template !== null;
@@ -128,6 +128,18 @@
                                 </div>
                             </div>
 
+                            @if($isEdit)
+                                <div class="col-md-6">
+                                    <div class="form-group-modern">
+                                        <label class="form-label-modern"><i data-lucide="skip-forward"></i> {{ $L['next'] }}</label>
+                                        <input type="number" name="next_number" id="dnNext" min="1" class="form-control-modern"
+                                               value="{{ old('next_number', $nextNumber ?? '') }}">
+                                        <small class="text-muted d-block mt-1">{{ $L['next_hint'] }}</small>
+                                        {!! $errors->first('next_number', '<p class="text-danger mt-1 mb-0">:message</p>') !!}
+                                    </div>
+                                </div>
+                            @endif
+
                             <div class="col-md-12">
                                 <label class="dn-check">
                                     <input type="checkbox" name="reset_yearly" value="1"
@@ -178,10 +190,12 @@
             }
             function render() {
                 const pad = parseInt($('#dnPadding').val()) || 0;
-                const start = Math.max(parseInt($('#dnStart').val()) || 1, 1);
+                // При редактировании пример — это следующий номер, при создании — начальный
+                const src = $('#dnNext').length ? $('#dnNext') : $('#dnStart');
+                const start = Math.max(parseInt(src.val()) || 1, 1);
                 $('#dnPreview').text(expand($('#dnPrefix').val()) + String(start).padStart(pad, '0') + expand($('#dnSuffix').val()));
             }
-            $('#dnPrefix, #dnSuffix, #dnPadding, #dnStart').on('input', render);
+            $('#dnPrefix, #dnSuffix, #dnPadding, #dnStart, #dnNext').on('input', render);
             $('select[name="department_id"]').on('change', render);
             render();
         });
