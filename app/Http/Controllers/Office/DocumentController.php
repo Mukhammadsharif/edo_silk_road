@@ -1147,8 +1147,8 @@ class DocumentController extends Controller
         }
 
         if (in_array($journal->journal->doc_code, ['BASE_INCOMING', 'BASE_OUTGOING']) && $doc_org){
-            $journalAttachedOrg = JournalAttachedOrgs::where('j_id', $journal->id)->first();
-            $journalAttachedOrg->update(['doc_org_id' => $doc_org]);
+            // У старых документов записи может не быть — создаём
+            JournalAttachedOrgs::updateOrCreate(['j_id' => $journal->id], ['doc_org_id' => $doc_org]);
         }
 
         $journalType = $journal->journal->title??'';

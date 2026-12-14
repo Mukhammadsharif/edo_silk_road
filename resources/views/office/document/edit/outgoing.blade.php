@@ -62,7 +62,7 @@
                             </label>
                             <select name="doc_org" class="form-control-modern select2">
                                 @foreach($organizations as $key => $organization)
-                                    <option value="{{ $organization->id }}" {{ $journal->docOrg->doc_org_id === $organization->id ? "selected" : ''}}>
+                                    <option value="{{ $organization->id }}" {{ $journal->docOrg?->doc_org_id === $organization->id ? "selected" : ''}}>
                                         {{ $key+1 }}. {{ $organization->lang($organization->id) }}
                                     </option>
                                 @endforeach
