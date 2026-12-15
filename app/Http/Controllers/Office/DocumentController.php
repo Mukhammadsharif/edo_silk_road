@@ -840,9 +840,7 @@ class DocumentController extends Controller
         }
 
         if ($agreement_users) {
-            foreach ($agreement_users as $agreement_user) {
-                $this->extracted($journal_id, $agreement_user, $agreement_role->id);
-            }
+            $this->saveAgreementSteps($journal_id, $agreement_users, $agreement_role->id, $request);
         }
 
         if ($signatory_user) {
@@ -1132,9 +1130,7 @@ class DocumentController extends Controller
         }
 
         if ($agreement_users) {
-            foreach ($agreement_users as $agreement_user) {
-                $this->extracted($j_id, $agreement_user, $agreement_role->id);
-            }
+            $this->saveAgreementSteps($j_id, $agreement_users, $agreement_role->id, $request);
         }
 
         if ($signatory_user) $this->extracted($j_id, $signatory_user, $signer_role->id);
@@ -1507,13 +1503,29 @@ class DocumentController extends Controller
             $query->where('doc_code', 'AGREE');
         })->get();
 
+        // update() удаляет все AGREE-шаги и заново создаёт их только из to_agree[],
+        // поэтому в списке должны быть (и быть отмечены) все уже назначенные
+        // согласующие — даже если сейчас у них нет роли AGREE. Иначе после
+        // сохранения они молча пропадут.
+        $presentIds = $agreement_users->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $missingIds = $agreements->pluck('to_user')->map(fn ($v) => (int) $v)->unique()
+            ->reject(fn ($v) => in_array($v, $presentIds, true))->values();
+
+        if ($missingIds->isNotEmpty()) {
+            $agreement_users = $agreement_users->concat(UserWorkHistory::whereIn('id', $missingIds->all())->get());
+        }
+
         $verifier = DocumentExecutionSteps::where('j_id', $id)->whereHas('role', function ($query) {
             $query->where('doc_code', 'RESOL');
         })->first();
 
+        // Текущий режим согласования и порядок — для предзаполнения формы.
+        $agreement_type = DocumentJournals::find($id)?->agreement_type ?? 'parallel';
+        $agreement_sequence = $agreements->sortBy('queue_number')
+            ->pluck('to_user')->map(fn ($v) => (string) $v)->values()->all();
 
         $blade = view('office.templates.edit-execution-steps', compact('resolution_users', 'signatory_users', 'agreement_users',
-            'signer', 'agreements', 'verifier'))->render();
+            'signer', 'agreements', 'verifier', 'agreement_type', 'agreement_sequence'))->render();
 
         return response()->json(['success' => true, 'blade' => $blade]);
     }
@@ -1607,7 +1619,43 @@ class DocumentController extends Controller
         }
     }
 
-    public function extracted($journal_id, $signatory_user, $exec_role_id): void
+    /**
+     * Создаёт шаги согласования с учётом режима (parallel|sequential) и очереди.
+     * При sequential каждому согласующему проставляется queue_number = уровень (1..N)
+     * согласно порядку из agreement_sequence; при parallel все на уровне 1.
+     */
+    private function saveAgreementSteps($journal_id, $agreement_users, $agreement_role_id, $request): void
+    {
+        $agreementType = in_array($request->agreement_type, ['parallel', 'sequential'], true)
+            ? $request->agreement_type : 'parallel';
+
+        DocumentJournals::where('id', $journal_id)->update(['agreement_type' => $agreementType]);
+
+        $agreement_users = array_values(array_unique((array) $agreement_users));
+
+        if ($agreementType === 'sequential') {
+            $orderedIds = array_values(array_filter(array_map('trim', explode(',', (string) $request->agreement_sequence))));
+
+            // Сначала — согласующие в заданном порядке, затем — не попавшие в список (в конец).
+            $ordered = array_values(array_filter($orderedIds, fn ($id) => in_array($id, $agreement_users)));
+            foreach ($agreement_users as $id) {
+                if (!in_array($id, $ordered)) {
+                    $ordered[] = $id;
+                }
+            }
+
+            $level = 1;
+            foreach ($ordered as $agreement_user) {
+                $this->extracted($journal_id, $agreement_user, $agreement_role_id, $level++);
+            }
+        } else {
+            foreach ($agreement_users as $agreement_user) {
+                $this->extracted($journal_id, $agreement_user, $agreement_role_id, 1);
+            }
+        }
+    }
+
+    public function extracted($journal_id, $signatory_user, $exec_role_id, $queueNumber = 0): void
     {
         $signer_step = new DocumentExecutionSteps();
         $signer_step->j_id = $journal_id;
@@ -1618,6 +1666,7 @@ class DocumentController extends Controller
         $signer_step->exec_role = $exec_role_id;
         $signer_step->res_exec_role = 0;
         $signer_step->status = 1;
+        $signer_step->queue_number = $queueNumber;
         $signer_step->save();
     }
 }
